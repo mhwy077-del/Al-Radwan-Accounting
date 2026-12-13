@@ -36,27 +36,36 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ ok: false, error: 'تحقق من الموظف ونوع الحركة والشهر والمبلغ' }, 400)
   }
   try {
-    const employee = await env.DB.prepare('SELECT monthly_salary_fils FROM employees WHERE id = ? AND is_active = 1').bind(employeeId).first() as { monthly_salary_fils: number } | null
-    if (!employee) return json({ ok: false, error: 'الموظف غير موجود أو غير نشط' }, 404)
+    const id = crypto.randomUUID()
+    const insert = await env.DB.prepare(`
+      INSERT INTO employee_payroll_transactions
+        (id, employee_id, period, transaction_type, amount_fils, payment_method, notes)
+      SELECT ?, e.id, ?, ?, ?, ?, ?
+      FROM employees e
+      WHERE e.id = ? AND e.is_active = 1
+        AND ? <= (
+          e.monthly_salary_fils
+          - COALESCE((SELECT SUM(amount_fils) FROM employee_payroll_transactions WHERE employee_id = e.id AND period = ? AND transaction_type = 'withdrawal'), 0)
+          - COALESCE((SELECT SUM(amount_fils) FROM employee_payroll_transactions WHERE employee_id = e.id AND period = ? AND transaction_type = 'salary_payment'), 0)
+        )
+        AND (? <> 'salary_payment' OR ? = (
+          e.monthly_salary_fils
+          - COALESCE((SELECT SUM(amount_fils) FROM employee_payroll_transactions WHERE employee_id = e.id AND period = ? AND transaction_type = 'withdrawal'), 0)
+          - COALESCE((SELECT SUM(amount_fils) FROM employee_payroll_transactions WHERE employee_id = e.id AND period = ? AND transaction_type = 'salary_payment'), 0)
+        ))
+    `).bind(id, period, type, amountFils, paymentMethod, notes || null,
+      employeeId, amountFils, period, period, type, amountFils, period, period).run()
+    if (Number(insert.meta?.changes || 0) !== 1) {
+      return json({ ok: false, error: 'تعذر تسجيل الحركة: تحقق من الموظف أو أن المبلغ لا يتجاوز الراتب المتبقي، وصرف الراتب يجب أن يكون للمتبقي كاملاً' }, 400)
+    }
     const totals = await env.DB.prepare(`
       SELECT
         COALESCE(SUM(CASE WHEN transaction_type = 'withdrawal' THEN amount_fils ELSE 0 END), 0) AS withdrawals,
         COALESCE(SUM(CASE WHEN transaction_type = 'salary_payment' THEN amount_fils ELSE 0 END), 0) AS paid
       FROM employee_payroll_transactions WHERE employee_id = ? AND period = ?
     `).bind(employeeId, period).first() as { withdrawals: number; paid: number }
-    const remaining = Number(employee.monthly_salary_fils) - Number(totals?.withdrawals || 0) - Number(totals?.paid || 0)
-    const amountFils = Math.round(amount * 1000)
-    if (amountFils <= 0 || amountFils > remaining) {
-      return json({ ok: false, error: 'المبلغ أكبر من المتبقي من راتب هذا الشهر' }, 400)
-    }
-    if (type === 'salary_payment' && amountFils !== remaining) {
-      return json({ ok: false, error: 'صرف الراتب يجب أن يكون بقيمة المتبقي كاملاً حسب الإعداد المعتمد' }, 400)
-    }
-    const id = crypto.randomUUID()
-    await env.DB.prepare(`
-      INSERT INTO employee_payroll_transactions (id, employee_id, period, transaction_type, amount_fils, payment_method, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, employeeId, period, type, amountFils, paymentMethod, notes || null).run()
+    const salary = await env.DB.prepare('SELECT monthly_salary_fils FROM employees WHERE id = ?').bind(employeeId).first() as { monthly_salary_fils: number }
+    const remainingAfter = Math.max(0, Number(salary.monthly_salary_fils) - Number(totals?.withdrawals || 0) - Number(totals?.paid || 0))
     return json({ ok: true, transaction: { id, employeeId, period, type, amount: amountFils / 1000, paymentMethod, notes, createdAt: new Date().toISOString() }, remaining: (remaining - amountFils) / 1000 }, 201)
   } catch {
     return json({ ok: false, error: 'تعذر تسجيل حركة الموظف في قاعدة البيانات' }, 500)
