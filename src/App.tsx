@@ -89,6 +89,19 @@ function App() {
 
   useEffect(() => {
     let cancelled = false
+    fetch('/api/employees?month=' + payrollMonth).then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'تعذر تحميل الموظفين'); return data.employees as typeof employees }).then(rows => { if (!cancelled) { setEmployees(rows); if (!selectedEmployeeId && rows.length) setSelectedEmployeeId(rows[0].id) } }).catch(() => { if (!cancelled) setNotice('تعذر تحميل الموظفين. قد تحتاج قاعدة البيانات إلى تطبيق ترحيل الرواتب.') }).finally(() => { if (!cancelled) setEmployeesLoading(false) })
+    return () => { cancelled = true }
+  }, [payrollMonth])
+
+  useEffect(() => {
+    if (!selectedEmployeeId) { setEmployeeTransactions([]); return }
+    let cancelled = false
+    fetch('/api/payroll-transactions?employeeId=' + encodeURIComponent(selectedEmployeeId) + '&period=' + encodeURIComponent(payrollMonth)).then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'تعذر تحميل كشف الموظف'); return data.transactions as typeof employeeTransactions }).then(rows => { if (!cancelled) setEmployeeTransactions(rows) }).catch(() => { if (!cancelled) setNotice('تعذر تحميل كشف سحوبات الموظف') })
+    return () => { cancelled = true }
+  }, [selectedEmployeeId, payrollMonth])
+
+  useEffect(() => {
+    let cancelled = false
     fetch('/api/sales').then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'تعذر تحميل الفواتير'); return data.sales as typeof sales }).then(rows => { if (!cancelled) setSales(rows) }).catch(() => { if (!cancelled) setNotice('تعذر تحميل فواتير المبيعات') }).finally(() => { if (!cancelled) setSalesLoading(false) })
     return () => { cancelled = true }
   }, [])
