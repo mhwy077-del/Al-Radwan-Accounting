@@ -1,6 +1,6 @@
 interface Env { DB: D1Database }
 interface PurchaseLineInput { materialName?: unknown; unit?: unknown; quantity?: unknown; lineTotal?: unknown }
-interface PurchaseInput { items?: unknown; supplierName?: unknown; paid?: unknown; paymentMethod?: unknown; notes?: unknown }
+interface PurchaseInput { items?: unknown; supplierId?: unknown; supplierName?: unknown; paid?: unknown; paymentMethod?: unknown; notes?: unknown }
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const methods=['cash','bank','card']
 export const onRequestGet:PagesFunction<Env>=async({env})=>{
@@ -57,11 +57,16 @@ export const onRequestPost:PagesFunction<Env>=async({request,env})=>{
   const subtotal=lines.reduce((s,x)=>s+x.lineTotal,0),paid=Number(body.paid??0),paidFils=Math.round(paid*1000)
   if(!Number.isFinite(paid)||paid<0||paidFils>subtotal)return json({ok:false,error:'تحقق من المبلغ المدفوع وإجمالي الفاتورة'},400)
   const supplierName=typeof body.supplierName==='string'?body.supplierName.trim().slice(0,120):''
+  const requestedSupplierId=typeof body.supplierId==='string'?body.supplierId.trim():''
   try{
     const id=crypto.randomUUID(),invoiceNo='PUR-'+new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14)+'-'+crypto.randomUUID().slice(0,4).toUpperCase()
     let supplierId:string|null=null
     const statements=[]
-    if(supplierName){
+    if(requestedSupplierId){
+      const supplier=await env.DB.prepare("SELECT id FROM parties WHERE id=? AND type IN ('supplier','both')").bind(requestedSupplierId).first<{id:string}>()
+      if(!supplier)return json({ok:false,error:'المورد المختار غير موجود؛ اختر مورداً من القائمة'},404)
+      supplierId=supplier.id
+    }else if(supplierName){
       const existing=await env.DB.prepare("SELECT id FROM parties WHERE type IN ('supplier','both') AND name=? LIMIT 1").bind(supplierName).first<{id:string}>()
       supplierId=existing?.id||crypto.randomUUID()
       if(!existing)statements.push(env.DB.prepare("INSERT INTO parties(id,type,name) VALUES(?,'supplier',?)").bind(supplierId,supplierName))
