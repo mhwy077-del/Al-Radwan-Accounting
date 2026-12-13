@@ -268,6 +268,7 @@ function App() {
 
   async function savePurchase(e: React.FormEvent) {
     e.preventDefault()
+    if (!purchaseSupplier) { setNotice('اختر المورد قبل حفظ فاتورة الشراء'); return }
     if (!purchaseCart.length) { setNotice('أضف مادة واحدة على الأقل إلى فاتورة الشراء'); return }
     const paid = purchasePaid === '' ? purchaseTotal : Number(purchasePaid)
     if (!Number.isFinite(paid) || paid < 0 || paid > purchaseTotal) { setNotice('تحقق من المبلغ المدفوع'); return }
