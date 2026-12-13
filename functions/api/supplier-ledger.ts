@@ -24,7 +24,7 @@ export const onRequestGet:PagesFunction<Env>=async({request,env})=>{
       if(Number(p.paid_fils)>0)transactions.push({id:String(p.id)+'-paid',date:String(p.created_at),type:'payment',description:'دفعة عند تسجيل الفاتورة '+String(p.invoice_no),debit:0,credit:Number(p.paid_fils)/1000})
     }
     for(const p of payments.results as Record<string,unknown>[])transactions.push({id:String(p.id),date:String(p.payment_date),type:'payment',description:String(p.notes||'دفعة للمورد'),debit:0,credit:Number(p.amount_fils)/1000,paymentMethod:String(p.payment_method)})
-    transactions.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id))
+    transactions.sort((a,b)=>a.date.slice(0,10).localeCompare(b.date.slice(0,10))||(b.debit-a.debit)||a.id.localeCompare(b.id))
     const opening=Number(supplier.opening_balance_fils||0)/1000
     let balance=opening
     const ledger=transactions.map(t=>{balance+=t.debit-t.credit;return {...t,balance}})
