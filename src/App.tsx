@@ -7,11 +7,12 @@ import {
   CircleHelp, Barcode, Calculator, ChartNoAxesCombined
 } from 'lucide-react'
 
-type Section = 'الرئيسية' | 'نقطة البيع' | 'الأصناف' | 'المبيعات' | 'المشتريات' | 'المخزون' | 'المصروفات' | 'الإيرادات' | 'الموظفون والرواتب' | 'العملاء' | 'الموردون' | 'كشف الحساب' | 'التقارير' | 'الإعدادات'
+type Section = 'الرئيسية' | 'نقطة البيع' | 'مبيعات الفروع' | 'الأصناف' | 'المبيعات' | 'المشتريات' | 'المخزون' | 'المصروفات' | 'الإيرادات' | 'الموظفون والرواتب' | 'العملاء' | 'الموردون' | 'كشف الحساب' | 'التقارير' | 'الإعدادات'
 
 const navigation: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
   { label: 'الرئيسية', icon: LayoutDashboard, group: 'عام' },
   { label: 'نقطة البيع', icon: ShoppingCart, group: 'العمليات' },
+  { label: 'مبيعات الفروع', icon: Banknote, group: 'العمليات' },
   { label: 'الأصناف', icon: Package, group: 'العمليات' },
   { label: 'المبيعات', icon: Receipt, group: 'العمليات' },
   { label: 'المشتريات', icon: Truck, group: 'العمليات' },
@@ -326,7 +327,37 @@ function App() {
             <section className="stats-grid">{stats.map((s) => { const Icon = s.icon; return <article className="stat-card" key={s.title}><div className="stat-top"><span>{s.title}</span><div className={`stat-icon ${s.tone}`}><Icon size={19}/></div></div><strong>{s.value}</strong><small>{s.note}</small></article> })}</section>
             <section className="dashboard-grid"><article className="panel chart-panel"><div className="panel-head"><div><h2>ملخص المبيعات</h2><p>نظرة عامة على أداء المبيعات</p></div><button className="period-btn">هذا الأسبوع <ChevronDown size={15}/></button></div><div className="empty-chart"><div className="chart-illustration"><ChartNoAxesCombined size={35}/></div><b>بانتظار أول عملية بيع</b><span>عند تسجيل الفواتير ستظهر حركة المبيعات هنا.</span></div></article><article className="panel"><div className="panel-head"><div><h2>الوصول السريع</h2><p>أهم أقسام النظام</p></div></div><div className="shortcut-list"><button onClick={() => setActive('نقطة البيع')}><span className="shortcut-icon blue"><ShoppingCart/></span><span><b>نقطة البيع</b><small>إنشاء فاتورة جديدة</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('الأصناف')}><span className="shortcut-icon violet"><Barcode/></span><span><b>إدارة الأصناف</b><small>الأكواد والأسعار والوحدات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('المخزون')}><span className="shortcut-icon green"><Boxes/></span><span><b>حركة المخزون</b><small>الكميات والجرد والتنبيهات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('التقارير')}><span className="shortcut-icon orange"><Calculator/></span><span><b>التقارير المالية</b><small>مراجعة الأداء والحسابات</small></span><ArrowUpLeft size={16}/></button></div></article></section>
             <section className="panel activity-panel"><div className="panel-head"><div><h2>آخر العمليات</h2><p>أحدث الحركات المسجلة في النظام</p></div><button className="text-btn" onClick={() => setActive('المبيعات')}>عرض الكل <ArrowUpLeft size={15}/></button></div><div className="empty-activity"><Receipt size={23}/><span>لا توجد عمليات مسجلة حتى الآن</span></div></section>
-          </>  : active === 'نقطة البيع' ? <section className="items-panel">
+          </>  : active === 'نقطة البيع' ? <section className="panel items-panel">
+            <div className="panel-head"><div><h2>فاتورة بيع جديدة</h2><p>اختر الأصناف والكميات، وسيتم احتساب الأسعار من قاعدة البيانات عند الحفظ.</p></div><span className="count-pill">نقطة البيع</span></div>
+            <div className="item-form">
+              <label>الصنف
+                <select value={selectedProductId} onChange={e=>setSelectedProductId(e.target.value)}>
+                  <option value="">اختر صنفاً</option>
+                  {items.map(item=><option key={item.id} value={item.id}>{item.name} — {money(item.price)} / {item.unit}</option>)}
+                </select>
+              </label>
+              <label>الكمية
+                <input type="number" min="0.001" step="0.001" value={cartQuantity} onChange={e=>setCartQuantity(e.target.value)} />
+              </label>
+              <button className="primary-btn form-submit" type="button" disabled={itemsLoading || !items.length} onClick={addCartItem}><Plus size={17}/> إضافة للفاتورة</button>
+            </div>
+            <div className="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>إجراء</th></tr></thead><tbody>
+              {cart.map(line=><tr key={line.productId}><td><b>{line.name}</b><small> {line.unit}</small></td><td>{line.quantity.toFixed(3)}</td><td>{money(line.price)}</td><td>{money(line.price*line.quantity)}</td><td><button className="text-btn" type="button" onClick={()=>setCart(current=>current.filter(item=>item.productId!==line.productId))}>حذف</button></td></tr>)}
+            </tbody></table>{cart.length===0 && <div className="table-empty">{itemsLoading?'جارٍ تحميل الأصناف...':'الفاتورة فارغة؛ أضف الأصناف للبدء.'}</div>}</div>
+            <div className="item-form" style={{marginTop:16}}>
+              <label>الخصم (د.أ)<input type="number" min="0" step="0.001" max={cartSubtotal} value={saleDiscount} onChange={e=>setSaleDiscount(e.target.value)}/></label>
+              <label>طريقة الدفع<select value={salePaymentMethod} onChange={e=>{setSalePaymentMethod(e.target.value);if(e.target.value==='credit')setSalePaid('0')}}><option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank">تحويل بنكي</option><option value="credit">آجل</option></select></label>
+              <label>المبلغ المقبوض (د.أ)<input type="number" min="0" step="0.001" max={cartTotal} disabled={salePaymentMethod==='credit'} value={salePaymentMethod==='credit'?'0':salePaid} placeholder={cartTotal.toFixed(3)} onChange={e=>setSalePaid(e.target.value)}/></label>
+            </div>
+            <div className="stats-grid" style={{marginTop:16}}>
+              <article className="stat-card"><div className="stat-top"><span>المجموع</span></div><strong>{money(cartSubtotal)}</strong></article>
+              <article className="stat-card"><div className="stat-top"><span>الخصم</span></div><strong>{money(Number(saleDiscount)||0)}</strong></article>
+              <article className="stat-card"><div className="stat-top"><span>الصافي</span></div><strong>{money(cartTotal)}</strong></article>
+              <article className="stat-card"><div className="stat-top"><span>المتبقي</span></div><strong>{money(Math.max(0,cartTotal-(salePaymentMethod==='credit'?0:(salePaid===''?cartTotal:Number(salePaid)||0))))}</strong></article>
+            </div>
+            <div className="panel-head" style={{marginTop:16}}><span className="notice">سيتم اعتماد الفاتورة وحركة المخزون معاً عند الحفظ.</span><button className="primary-btn" type="button" disabled={saleSaving || cart.length===0} onClick={completeSale}>{saleSaving?'جارٍ حفظ الفاتورة...':'اعتماد وحفظ الفاتورة'}</button></div>
+            {notice && <p className="notice">{notice}</p>}
+          </section> : active === 'مبيعات الفروع' ? <section className="items-panel">
             <div className="panel-head" style={{marginBottom:16}}>
               <div><h2>تسجيل المبيعات اليومية</h2><p>اختر التاريخ وسجّل إجمالي مبيعات كل فرع حسب طريقة الدفع، دون أصناف أو كميات.</p></div>
               <span className="count-pill">مبيعات الفروع</span>
