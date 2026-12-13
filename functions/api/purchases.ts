@@ -5,9 +5,19 @@ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache
 const methods=['cash','bank','card']
 export const onRequestGet:PagesFunction<Env>=async({env})=>{
   try{
-    const result=await env.DB.prepare(`SELECT p.id,p.invoice_no,p.subtotal_fils,p.discount_fils,p.total_fils,p.paid_fils,p.payment_method,p.status,p.notes,p.created_at,pt.name AS supplier_name FROM purchases p LEFT JOIN parties pt ON pt.id=p.supplier_id WHERE p.status='posted' ORDER BY p.created_at DESC LIMIT 200`).all()
+    const result=await env.DB.prepare(`SELECT p.id,p.invoice_no,p.supplier_id,p.subtotal_fils,p.discount_fils,p.total_fils,p.paid_fils,p.payment_method,p.status,p.notes,p.created_at,pt.name AS supplier_name FROM purchases p LEFT JOIN parties pt ON pt.id=p.supplier_id WHERE p.status='posted' ORDER BY p.created_at ASC,p.id ASC LIMIT 200`).all()
+    const paymentRows=await env.DB.prepare("SELECT supplier_id,COALESCE(SUM(amount_fils),0) AS amount_fils FROM supplier_payments GROUP BY supplier_id").all<{supplier_id:string;amount_fils:number}>()
+    const paymentPools=new Map((paymentRows.results||[]).map(row=>[String(row.supplier_id),Number(row.amount_fils||0)]))
+    const allocations=new Map<string,number>()
+    for(const row of result.results as Record<string,unknown>[]){
+      const supplierId=String(row.supplier_id||'')
+      const available=paymentPools.get(supplierId)||0
+      const invoiceDue=Math.max(0,Number(row.total_fils)-Number(row.paid_fils))
+      const allocated=Math.min(available,invoiceDue)
+      if(supplierId){allocations.set(String(row.id),allocated);paymentPools.set(supplierId,available-allocated)}
+    }
     const purchases=[]
-    for(const raw of result.results as Record<string,unknown>[]){
+    for(const raw of [...(result.results as Record<string,unknown>[])].reverse()){
       const [oldItems,materialItems]=await Promise.all([
         env.DB.prepare('SELECT product_id,product_name,quantity_milli_units,unit_cost_fils,line_total_fils FROM purchase_items WHERE purchase_id=?').bind(raw.id).all(),
         env.DB.prepare('SELECT material_id,material_name,quantity_milli_units,unit_cost_fils,line_total_fils FROM material_purchase_items WHERE purchase_id=?').bind(raw.id).all()
@@ -16,7 +26,8 @@ export const onRequestGet:PagesFunction<Env>=async({env})=>{
         ...(oldItems.results as Record<string,unknown>[]).map(x=>({id:x.product_id,kind:'product',name:x.product_name,unit:'',quantity:Number(x.quantity_milli_units)/1000,unitCost:Number(x.unit_cost_fils)/1000,lineTotal:Number(x.line_total_fils)/1000})),
         ...(materialItems.results as Record<string,unknown>[]).map(x=>({id:x.material_id,kind:'material',name:x.material_name,unit:'',quantity:Number(x.quantity_milli_units)/1000,unitCost:Number(x.unit_cost_fils)/1000,lineTotal:Number(x.line_total_fils)/1000}))
       ]
-      purchases.push({id:raw.id,invoiceNo:raw.invoice_no,supplierName:raw.supplier_name||'',subtotal:Number(raw.subtotal_fils)/1000,total:Number(raw.total_fils)/1000,paid:Number(raw.paid_fils)/1000,due:(Number(raw.total_fils)-Number(raw.paid_fils))/1000,paymentMethod:raw.payment_method||'cash',status:raw.status,notes:raw.notes,createdAt:raw.created_at,items})
+      const totalFils=Number(raw.total_fils),paidFils=Math.min(totalFils,Number(raw.paid_fils)+Number(allocations.get(String(raw.id))||0)),dueFils=Math.max(0,totalFils-paidFils)
+      purchases.push({id:raw.id,invoiceNo:raw.invoice_no,supplierName:raw.supplier_name||'',subtotal:Number(raw.subtotal_fils)/1000,total:totalFils/1000,paid:paidFils/1000,due:dueFils/1000,paymentMethod:raw.payment_method||'cash',status:dueFils===0?'paid':paidFils>0?'partial':'unpaid',notes:raw.notes,createdAt:raw.created_at,items})
     }
     return json({ok:true,purchases})
   }catch{return json({ok:false,error:'تعذر تحميل فواتير المشتريات'},503)}
