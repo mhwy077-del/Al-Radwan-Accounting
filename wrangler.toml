@@ -1,6 +1,8 @@
 name = "al-radwan-accounting"
 compatibility_date = "2026-12-13"
-pages_build_output_dir = "./dist"
+
+[assets]
+directory = "./dist"
 
 [[d1_databases]]
 binding = "DB"
