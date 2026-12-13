@@ -34,6 +34,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const lines = await env.DB.prepare('SELECT material_id, quantity_milli_units, material_name FROM material_purchase_items WHERE purchase_id = ?').bind(id).all<{material_id:string;quantity_milli_units:number;material_name:string}>()
       const statements = []
       for (const line of lines.results) {
+        const stock = await env.DB.prepare('SELECT stock_milli_units FROM inventory_materials WHERE id = ?').bind(line.material_id).first<{stock_milli_units:number}>()
+        if (!stock || Number(stock.stock_milli_units) < Number(line.quantity_milli_units)) {
+          return json({ ok: false, error: 'لا يمكن إلغاء الفاتورة لأن جزءاً من الكمية تم استهلاكه أو لم يعد متوفراً. صحّح المخزون أولاً أو راجع حركة المادة.' }, 409)
+        }
         statements.push(env.DB.prepare('UPDATE inventory_materials SET stock_milli_units = stock_milli_units - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(line.quantity_milli_units, line.material_id))
         statements.push(env.DB.prepare("INSERT INTO material_movements(id, material_id, movement_type, quantity_delta_milli_units, reference_type, reference_id, notes) VALUES(?, ?, 'adjustment', ?, 'purchase_void', ?, ?)").bind(crypto.randomUUID(), line.material_id, -Number(line.quantity_milli_units), id, 'عكس فاتورة شراء ملغاة ' + purchase.invoice_no))
       }
