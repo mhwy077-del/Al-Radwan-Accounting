@@ -93,7 +93,7 @@ function App() {
   const [partiesLoading, setPartiesLoading] = useState(true)
   const [partySaving, setPartySaving] = useState(false)
   const [partyEditId, setPartyEditId] = useState('')
-  const [newParty, setNewParty] = useState({name:'',phone:'',notes:''})
+  const [newParty, setNewParty] = useState({name:'',phone:'',notes:'',totalCost:''})
   const [supplierLedgerId, setSupplierLedgerId] = useState('')
   const [supplierTransactions, setSupplierTransactions] = useState<{id:string;date:string;type:string;description:string;debit:number;credit:number;balance:number;paymentMethod?:string}[]>([])
   const [supplierBalance, setSupplierBalance] = useState(0)
@@ -380,14 +380,14 @@ function App() {
     if (!newParty.name.trim()) { setNotice('اكتب اسم المورد'); return }
     setPartySaving(true)
     try {
-      const payload = {...newParty, type:'supplier', name:newParty.name.trim(), phone:newParty.phone.trim(), notes:newParty.notes.trim(), ...(partyEditId ? {id:partyEditId} : {})}
+      const payload = {...newParty, type:'supplier', name:newParty.name.trim(), phone:newParty.phone.trim(), notes:newParty.notes.trim(), totalCost:partyEditId?undefined:Number(newParty.totalCost||0), ...(partyEditId ? {id:partyEditId} : {})}
       const response = await fetch('/api/parties', {method:partyEditId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'تعذر حفظ بيانات المورد')
       if (partyEditId) setParties(current => current.map(p=>p.id===partyEditId?{...p,...data.party}:p))
       else { setParties(current => [...current,data.party]); setSupplierLedgerId(data.party.id) }
       setPartyEditId('')
-      setNewParty({name:'',phone:'',notes:''})
+      setNewParty({name:'',phone:'',notes:'',totalCost:''})
       setNotice(partyEditId?'تم تعديل بيانات المورد':'تمت إضافة المورد بنجاح')
     } catch(error) { setNotice(error instanceof Error?error.message:'تعذر حفظ المورد') }
     finally { setPartySaving(false) }
@@ -563,13 +563,14 @@ function App() {
               <label>اسم المورد<input value={newParty.name} onChange={e=>setNewParty({...newParty,name:e.target.value})} placeholder="مثال: تاجر الفستق"/></label>
               <label>رقم الهاتف (اختياري)<input value={newParty.phone} onChange={e=>setNewParty({...newParty,phone:e.target.value})} placeholder="07xxxxxxxx"/></label>
               
-              <label>ملاحظات (اختياري)<input value={newParty.notes} onChange={e=>setNewParty({...newParty,notes:e.target.value})} placeholder="نوع البضاعة أو تفاصيل إضافية"/></label>
+              <label>نوع البضاعة / ملاحظات<input value={newParty.notes} onChange={e=>setNewParty({...newParty,notes:e.target.value})} placeholder="مثال: فستق حلبي، جوز، سمنة"/></label>
+              {!partyEditId && <label>التكلفة الإجمالية للبضاعة (د.أ)<input type="number" min="0" step="0.001" value={newParty.totalCost} onChange={e=>setNewParty({...newParty,totalCost:e.target.value})} placeholder="مثال: 5000"/></label>}
               <button className="primary-btn form-submit" type="submit" disabled={partySaving}>{partySaving?'جارٍ الحفظ...':partyEditId?'حفظ التعديلات':'إضافة مورد'}</button>
               {partyEditId && <button className="text-btn" type="button" onClick={()=>{setPartyEditId('');setNewParty({name:'',phone:'',notes:''})}}>إلغاء التعديل</button>}
             </form>
-            <div className="table-wrap"><table><thead><tr><th>المورد</th><th>الهاتف</th><th>إجراء</th></tr></thead><tbody>{visibleParties.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.phone||'—'}</td><td><button className="text-btn" type="button" onClick={()=>{setPartyEditId(p.id);setNewParty({name:p.name,phone:p.phone,notes:p.notes})}}>تعديل</button><button className="text-btn" type="button" onClick={()=>setSupplierLedgerId(p.id)}>كشف الحساب</button></td></tr>)}</tbody></table>{visibleParties.length===0&&<div className="table-empty">{partiesLoading?'جارٍ تحميل الموردين...':'لا يوجد موردون بعد. أضف أول مورد من النموذج أعلاه.'}</div>}</div>
+            <div className="table-wrap"><table><thead><tr><th>المورد</th><th>الهاتف</th><th>إجراء</th></tr></thead><tbody>{visibleParties.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.phone||'—'}</td><td><button className="text-btn" type="button" onClick={()=>{setPartyEditId(p.id);setNewParty({name:p.name,phone:p.phone,notes:p.notes,totalCost:''})}}>تعديل</button><button className="text-btn" type="button" onClick={()=>setSupplierLedgerId(p.id)}>كشف الحساب</button></td></tr>)}</tbody></table>{visibleParties.length===0&&<div className="table-empty">{partiesLoading?'جارٍ تحميل الموردين...':'لا يوجد موردون بعد. أضف أول مورد من النموذج أعلاه.'}</div>}</div>
             <div className="panel-head"><div><h2>كشف حساب المورد</h2><p>الفواتير تزيد المبلغ المستحق، والدفعات تخفّضه.</p></div></div>
-            <div className="item-form"><label>اختر المورد<select value={supplierLedgerId} onChange={e=>setSupplierLedgerId(e.target.value)}><option value="">اختر المورد</option>{parties.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>التكلفة الإجمالية<strong>{money(supplierTransactions.reduce((sum,t)=>sum+(t.type==='purchase'?t.debit:0),0))}</strong></label><label>الرصيد المتبقي<strong>{money(supplierBalance)}</strong></label></div>
+            <div className="item-form"><label>اختر المورد<select value={supplierLedgerId} onChange={e=>setSupplierLedgerId(e.target.value)}><option value="">اختر المورد</option>{parties.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>التكلفة الإجمالية<strong>{money(supplierTransactions.reduce((sum,t)=>sum+(['purchase','opening'].includes(t.type)?t.debit:0),0))}</strong></label><label>الرصيد المتبقي<strong>{money(supplierBalance)}</strong></label></div>
             {supplierLedgerId && <form className="item-form" onSubmit={saveSupplierPayment}>
               <label>مبلغ الدفعة (د.أ)<input type="number" min="0.001" step="0.001" value={supplierPayment.amount} onChange={e=>setSupplierPayment({...supplierPayment,amount:e.target.value})} placeholder="مثال: 300.000"/></label>
               <label>تاريخ الدفعة<input type="date" value={supplierPayment.date} onChange={e=>setSupplierPayment({...supplierPayment,date:e.target.value})}/></label>
