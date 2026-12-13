@@ -77,15 +77,19 @@ function App() {
   const [purchases, setPurchases] = useState<{id:string;invoiceNo:string;supplierName:string;subtotal:number;total:number;paid:number;due:number;paymentMethod:string;createdAt:string;items:{productId:string;name:string;quantity:number;unitCost:number;lineTotal:number}[]}[]>([])
   const [purchasesLoading, setPurchasesLoading] = useState(true)
   const [purchaseSupplier, setPurchaseSupplier] = useState('')
-  const [purchaseCart, setPurchaseCart] = useState<{productId:string;name:string;unit:string;quantity:number;unitCost:number}[]>([])
-  const [purchaseProductId, setPurchaseProductId] = useState('')
+  const [purchaseCart, setPurchaseCart] = useState<{materialName:string;unit:string;quantity:number;lineTotal:number}[]>([])
+  const [purchaseMaterialName, setPurchaseMaterialName] = useState('')
+  const [purchaseUnit, setPurchaseUnit] = useState('كيلو')
   const [purchaseQuantity, setPurchaseQuantity] = useState('1')
-  const [purchaseUnitCost, setPurchaseUnitCost] = useState('')
+  const [purchaseLineTotal, setPurchaseLineTotal] = useState('')
   const [purchasePaid, setPurchasePaid] = useState('')
   const [purchasePaymentMethod, setPurchasePaymentMethod] = useState('cash')
   const [purchaseSaving, setPurchaseSaving] = useState(false)
-  const [inventory, setInventory] = useState<{id:string;code:string;name:string;unit:string;salePrice:number;costPrice:number;stock:number;lowStock:number;low:boolean}[]>([])
+  const [inventory, setInventory] = useState<{id:string;kind:'material'|'product';code:string;name:string;unit:string;salePrice:number;costPrice:number;stock:number;purchased?:number;consumed?:number;lowStock:number;low:boolean}[]>([])
   const [inventoryLoading, setInventoryLoading] = useState(true)
+  const [stocktakeMaterialId, setStocktakeMaterialId] = useState('')
+  const [stocktakeActual, setStocktakeActual] = useState('')
+  const [stocktakeSaving, setStocktakeSaving] = useState(false)
 
 
   useEffect(() => {
@@ -225,33 +229,33 @@ function App() {
   }
 
   function addPurchaseLine() {
-    const product = items.find(item => item.id === purchaseProductId)
+    const name = purchaseMaterialName.trim()
     const quantity = Number(purchaseQuantity)
-    const unitCost = Number(purchaseUnitCost)
-    if (!product) { setNotice('اختر الصنف المراد شراؤه'); return }
-    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitCost) || unitCost < 0) { setNotice('أدخل كمية وتكلفة شراء صحيحتين'); return }
+    const lineTotal = Number(purchaseLineTotal)
+    if (!name) { setNotice('اكتب اسم المادة التي اشتريتها'); return }
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(lineTotal) || lineTotal < 0) { setNotice('أدخل كمية وتكلفة إجمالية صحيحتين'); return }
     setPurchaseCart(current => {
-      const found = current.find(line => line.productId === product.id)
-      return found ? current.map(line => line.productId === product.id ? {...line,quantity:line.quantity+quantity,unitCost} : line)
-        : [...current,{productId:product.id,name:product.name,unit:product.unit,quantity,unitCost}]
+      const found = current.find(line => line.materialName.toLowerCase() === name.toLowerCase() && line.unit === purchaseUnit)
+      return found ? current.map(line => line === found ? {...line,quantity:line.quantity+quantity,lineTotal:line.lineTotal+lineTotal} : line)
+        : [...current,{materialName:name,unit:purchaseUnit,quantity,lineTotal}]
     })
-    setPurchaseProductId('')
+    setPurchaseMaterialName('')
     setPurchaseQuantity('1')
-    setPurchaseUnitCost('')
-    setNotice('تمت إضافة الصنف إلى فاتورة الشراء')
+    setPurchaseLineTotal('')
+    setNotice('تمت إضافة المادة إلى فاتورة الشراء')
   }
 
-  const purchaseTotal = purchaseCart.reduce((sum,line)=>sum+Math.round(line.quantity*1000)*Math.round(line.unitCost*1000)/1000000,0)
+  const purchaseTotal = purchaseCart.reduce((sum,line)=>sum+line.lineTotal,0)
 
   async function savePurchase(e: React.FormEvent) {
     e.preventDefault()
-    if (!purchaseCart.length) { setNotice('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء'); return }
+    if (!purchaseCart.length) { setNotice('أضف مادة واحدة على الأقل إلى فاتورة الشراء'); return }
     const paid = purchasePaid === '' ? purchaseTotal : Number(purchasePaid)
     if (!Number.isFinite(paid) || paid < 0 || paid > purchaseTotal) { setNotice('تحقق من المبلغ المدفوع'); return }
     setPurchaseSaving(true)
     try {
       const response = await fetch('/api/purchases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        supplierName:purchaseSupplier.trim(),items:purchaseCart.map(line=>({productId:line.productId,quantity:line.quantity,unitCost:line.unitCost})),
+        supplierName:purchaseSupplier.trim(),items:purchaseCart.map(line=>({materialName:line.materialName,unit:line.unit,quantity:line.quantity,lineTotal:line.lineTotal})),
         paid,paymentMethod:purchasePaymentMethod
       })})
       const data = await response.json()
@@ -261,14 +265,30 @@ function App() {
       setPurchaseSupplier('')
       setPurchasePaid('')
       setPurchasePaymentMethod('cash')
-      const [inventoryResponse,productsResponse]=await Promise.all([fetch('/api/inventory'),fetch('/api/products')])
+      const inventoryResponse=await fetch('/api/inventory')
       const inventoryData=await inventoryResponse.json()
-      const productsData=await productsResponse.json()
       if (inventoryResponse.ok) setInventory(inventoryData.items)
-      if (productsResponse.ok) setItems(productsData.products)
-      setNotice('تم حفظ فاتورة الشراء وتحديث المخزون تلقائياً')
+      setNotice('تم حفظ فاتورة الشراء وإضافة المواد إلى المخزون تلقائياً')
     } catch(error) { setNotice(error instanceof Error ? error.message : 'تعذر حفظ فاتورة الشراء') }
     finally { setPurchaseSaving(false) }
+  }
+
+  async function saveStocktake(e: React.FormEvent) {
+    e.preventDefault()
+    const actual = Number(stocktakeActual)
+    if (!stocktakeMaterialId || stocktakeActual.trim()==='' || !Number.isFinite(actual) || actual < 0) { setNotice('اختر المادة وأدخل الكمية الموجودة فعلياً'); return }
+    setStocktakeSaving(true)
+    try {
+      const response=await fetch('/api/inventory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({materialId:stocktakeMaterialId,actualQuantity:actual})})
+      const data=await response.json()
+      if(!response.ok) throw new Error(data.error||'تعذر حفظ الجرد')
+      const refreshed=await fetch('/api/inventory')
+      const inventoryData=await refreshed.json()
+      if(refreshed.ok) setInventory(inventoryData.items)
+      setStocktakeActual('')
+      setNotice(data.message+(data.delta!==0?' — فرق الجرد: '+Math.abs(data.delta):''))
+    } catch(error) { setNotice(error instanceof Error?error.message:'تعذر حفظ الجرد') }
+    finally { setStocktakeSaving(false) }
   }
 
   async function saveIncome(e: React.FormEvent) {
@@ -445,21 +465,28 @@ function App() {
             </section>
             {notice && <p className="notice">{notice}</p>}
           </section> : active === 'المبيعات' ? <section className="panel items-panel"><div className="panel-head"><div><h2>فواتير المبيعات</h2><p>سجل الفواتير المعتمدة والمبالغ المتبقية</p></div><button className="primary-btn" onClick={()=>setActive('نقطة البيع')}><Plus size={16}/> فاتورة جديدة</button></div><div className="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>الخصم</th><th>الصافي</th><th>المقبوض</th><th>المتبقي</th><th>الدفع</th></tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><code>{s.invoiceNo}</code></td><td>{new Date(s.createdAt).toLocaleDateString('ar-JO')}</td><td>{money(s.subtotal)}</td><td>{money(s.discount)}</td><td><b>{money(s.total)}</b></td><td>{money(s.paid)}</td><td>{money(s.due)}</td><td>{({cash:'نقداً',bank:'تحويل',card:'بطاقة',credit:'آجل'} as Record<string,string>)[s.paymentMethod]||s.paymentMethod}</td></tr>)}</tbody></table>{sales.length===0 && <div className="table-empty">{salesLoading?'جارٍ تحميل الفواتير...':'لا توجد فواتير مبيعات مسجلة بعد.'}</div>}</div></section> : active === 'المشتريات' ? <section className="panel items-panel">
-            <div className="panel-head"><div><h2>فواتير المشتريات</h2><p>تسجيل مشتريات المواد والأصناف وإضافة الكميات تلقائياً إلى المخزون</p></div><span className="count-pill">{purchases.length} فاتورة</span></div>
-            <form className="item-form" onSubmit={savePurchase}>
+            <div className="panel-head"><div><h2>إضافة فاتورة مشتريات</h2><p>أدخل أي مادة خام أو مستلزم تشتريه، دون الحاجة لتعريفه مسبقاً ضمن الأصناف.</p></div><span className="count-pill">{purchases.length} فاتورة</span></div>
+            <form className="item-form" onSubmit={e=>e.preventDefault()}>
               <label>اسم المورد (اختياري)<input value={purchaseSupplier} onChange={e=>setPurchaseSupplier(e.target.value)} placeholder="اسم المورد"/></label>
-              <label>الصنف<select value={purchaseProductId} onChange={e=>setPurchaseProductId(e.target.value)}><option value="">اختر صنفاً</option>{items.map(item=><option key={item.id} value={item.id}>{item.name} — {item.code}</option>)}</select></label>
-              <label>الكمية<input type="number" min="0.001" step="0.001" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)}/></label>
-              <label>تكلفة الوحدة (د.أ)<input type="number" min="0" step="0.001" value={purchaseUnitCost} onChange={e=>setPurchaseUnitCost(e.target.value)} placeholder="0.000"/></label>
-              <button className="secondary-btn" type="button" onClick={addPurchaseLine}><Plus size={16}/> إضافة للفاتورة</button>
+              <label>اسم المادة أو المستلزم<input value={purchaseMaterialName} onChange={e=>setPurchaseMaterialName(e.target.value)} placeholder="مثال: سمنة، فستق، زيت، ورق، علب"/></label>
+              <label>وحدة القياس<select value={purchaseUnit} onChange={e=>setPurchaseUnit(e.target.value)}><option>كيلو</option><option>غرام</option><option>طن</option><option>تنكة</option><option>لتر</option><option>علبة</option><option>كرتونة</option><option>رزمة</option><option>حبة</option><option>كيس</option><option>قطعة</option><option>وحدة</option></select></label>
+              <label>الكمية<input type="number" min="0.001" step="0.001" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)} placeholder="مثال: 20"/></label>
+              <label>كم كلفتك الكمية كلها؟ (د.أ)<input type="number" min="0" step="0.001" value={purchaseLineTotal} onChange={e=>setPurchaseLineTotal(e.target.value)} placeholder="التكلفة الإجمالية"/></label>
+              <button className="secondary-btn" type="button" onClick={addPurchaseLine}><Plus size={16}/> إضافة المادة للفاتورة</button>
             </form>
-            {purchaseCart.length>0 && <><div className="table-wrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>تكلفة الوحدة</th><th>الإجمالي</th></tr></thead><tbody>{purchaseCart.map(line=><tr key={line.productId}><td><b>{line.name}</b></td><td>{line.quantity} {line.unit}</td><td>{money(line.unitCost)}</td><td>{money(line.quantity*line.unitCost)}</td></tr>)}</tbody></table></div>
-              <form className="item-form" onSubmit={savePurchase}><label>الإجمالي<strong>{money(purchaseTotal)}</strong></label><label>المبلغ المدفوع<input type="number" min="0" max={purchaseTotal} step="0.001" value={purchasePaid} onChange={e=>setPurchasePaid(e.target.value)} placeholder={purchaseTotal.toFixed(3)}/></label><label>طريقة الدفع<select value={purchasePaymentMethod} onChange={e=>setPurchasePaymentMethod(e.target.value)}><option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank">تحويل بنكي</option></select></label><button className="primary-btn form-submit" type="submit" disabled={purchaseSaving}>{purchaseSaving?'جارٍ الحفظ...':'حفظ فاتورة الشراء'}</button></form></>}
+            {purchaseCart.length>0 && <><div className="table-wrap"><table><thead><tr><th>المادة</th><th>الكمية</th><th>التكلفة الإجمالية</th></tr></thead><tbody>{purchaseCart.map((line,index)=><tr key={line.materialName+line.unit+index}><td><b>{line.materialName}</b></td><td>{line.quantity} {line.unit}</td><td>{money(line.lineTotal)}</td></tr>)}</tbody></table></div>
+              <form className="item-form" onSubmit={savePurchase}><label>إجمالي الفاتورة<strong>{money(purchaseTotal)}</strong></label><label>المبلغ المدفوع<input type="number" min="0" max={purchaseTotal} step="0.001" value={purchasePaid} onChange={e=>setPurchasePaid(e.target.value)} placeholder={purchaseTotal.toFixed(3)}/></label><label>طريقة الدفع<select value={purchasePaymentMethod} onChange={e=>setPurchasePaymentMethod(e.target.value)}><option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank">تحويل بنكي</option></select></label><button className="primary-btn form-submit" type="submit" disabled={purchaseSaving}>{purchaseSaving?'جارٍ الحفظ...':'إضافة فاتورة المشتريات'}</button></form></>}
             {notice && <p className="notice">{notice}</p>}
             <div className="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المورد</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>{purchases.map(p=><tr key={p.id}><td><code>{p.invoiceNo}</code></td><td>{p.supplierName||'—'}</td><td>{new Date(p.createdAt).toLocaleDateString('ar-JO')}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td><td>{money(p.due)}</td></tr>)}</tbody></table>{purchases.length===0&&<div className="table-empty">{purchasesLoading?'جارٍ تحميل المشتريات...':'لا توجد فواتير مشتريات بعد.'}</div>}</div>
           </section> : active === 'المخزون' ? <section className="panel items-panel">
-            <div className="panel-head"><div><h2>إدارة المخزون</h2><p>الرصيد الحالي لكل صنف بعد المشتريات والمبيعات</p></div><span className="count-pill">{inventory.length} صنف</span></div>
-            <div className="table-wrap"><table><thead><tr><th>الكود</th><th>الصنف</th><th>الوحدة</th><th>تكلفة آخر شراء</th><th>سعر البيع</th><th>الرصيد الحالي</th><th>الحالة</th></tr></thead><tbody>{inventory.map(item=><tr key={item.id}><td><code>{item.code}</code></td><td><b>{item.name}</b></td><td>{item.unit}</td><td>{money(item.costPrice)}</td><td>{money(item.salePrice)}</td><td><b>{item.stock.toFixed(3)} {item.unit}</b></td><td>{item.low?<span className="coming-tag">منخفض</span>:<span>متوفر</span>}</td></tr>)}</tbody></table>{inventory.length===0&&<div className="table-empty">{inventoryLoading?'جارٍ تحميل المخزون...':'لا توجد أصناف مسجلة.'}</div>}</div>
+            <div className="panel-head"><div><h2>مخزون المواد والمستلزمات</h2><p>المشتريات تزيد الرصيد تلقائياً، والجرد الفعلي يحسب الفرق والاستهلاك/العجز.</p></div><span className="count-pill">{inventory.filter(x=>x.kind==='material').length} مادة</span></div>
+            <form className="item-form" onSubmit={saveStocktake}>
+              <label>اختر المادة للجرد<select value={stocktakeMaterialId} onChange={e=>setStocktakeMaterialId(e.target.value)}><option value="">اختر مادة</option>{inventory.filter(x=>x.kind==='material').map(item=><option key={item.id} value={item.id}>{item.name} — المتبقي بالنظام: {item.stock} {item.unit}</option>)}</select></label>
+              <label>الكمية الموجودة فعلياً<input type="number" min="0" step="0.001" value={stocktakeActual} onChange={e=>setStocktakeActual(e.target.value)} placeholder="عدّ الموجود وأدخل الكمية"/></label>
+              <button className="primary-btn form-submit" type="submit" disabled={stocktakeSaving}>{stocktakeSaving?'جارٍ حفظ الجرد...':'حفظ الجرد وتحديث المخزون'}</button>
+            </form>
+            {notice && <p className="notice">{notice}</p>}
+            <div className="table-wrap"><table><thead><tr><th>المادة / الصنف</th><th>الوحدة</th><th>إجمالي ما اشتريته</th><th>الاستهلاك / الفرق المسجل</th><th>المتبقي حالياً</th><th>الحالة</th></tr></thead><tbody>{inventory.map(item=><tr key={item.id}><td><b>{item.name}</b>{item.kind==='product'&&<small> — صنف بيع</small>}</td><td>{item.unit}</td><td>{item.kind==='material'?(item.purchased||0).toFixed(3):'—'}</td><td>{item.kind==='material'?(item.consumed||0).toFixed(3):'—'}</td><td><b>{item.stock.toFixed(3)} {item.unit}</b></td><td>{item.low?<span className="coming-tag">منخفض</span>:<span>متوفر</span>}</td></tr>)}</tbody></table>{inventory.length===0&&<div className="table-empty">{inventoryLoading?'جارٍ تحميل المخزون...':'لا توجد مواد أو أصناف في المخزون.'}</div>}</div>
           </section> : active === 'الموظفون والرواتب' ? <section className="panel items-panel"><div className="panel-head"><div><h2>الموظفون والرواتب والسحوبات</h2><p>إدارة الرواتب الشهرية وتسجيل السحوبات وصرف المتبقي</p></div><span className="count-pill">{employees.length} موظف</span></div><form className="item-form" onSubmit={saveEmployee}><label>اسم الموظف<input value={newEmployee.name} onChange={e=>setNewEmployee({...newEmployee,name:e.target.value})} placeholder="مثال: محمد"/></label><label>رقم الهاتف (اختياري)<input value={newEmployee.phone} onChange={e=>setNewEmployee({...newEmployee,phone:e.target.value})} placeholder="07xxxxxxxx"/></label><label>الراتب الشهري (د.أ)<input type="number" min="0.001" step="0.001" value={newEmployee.monthlySalary} onChange={e=>setNewEmployee({...newEmployee,monthlySalary:e.target.value})} placeholder="500.000"/></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> إضافة موظف</button></form><div className="item-form"><label>الشهر المحاسبي<input type="month" value={payrollMonth} onChange={e=>setPayrollMonth(e.target.value)}/></label><label>اختر الموظف<select value={selectedEmployeeId} onChange={e=>setSelectedEmployeeId(e.target.value)}><option value="">اختر موظفاً</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label></div>{(() => { const employee=employees.find(e=>e.id===selectedEmployeeId); return employee ? <><div className="stats-grid"><article className="stat-card"><div className="stat-top"><span>الراتب الشهري</span></div><strong>{money(employee.monthlySalary)}</strong></article><article className="stat-card"><div className="stat-top"><span>إجمالي السحوبات</span></div><strong>{money(employee.withdrawals)}</strong></article><article className="stat-card"><div className="stat-top"><span>المتبقي المستحق</span></div><strong>{money(employee.remaining)}</strong></article><article className="stat-card"><div className="stat-top"><span>ما تم صرفه من الراتب</span></div><strong>{money(employee.paid)}</strong></article></div><form className="item-form" onSubmit={e=>{e.preventDefault();savePayrollTransaction('withdrawal',Number(newWithdrawal.amount))}}><label>مبلغ السحبة (د.أ)<input type="number" min="0.001" step="0.001" max={employee.remaining} value={newWithdrawal.amount} onChange={e=>setNewWithdrawal({...newWithdrawal,amount:e.target.value})} placeholder="20.000"/></label><label>البيان (اختياري)<input value={newWithdrawal.notes} onChange={e=>setNewWithdrawal({...newWithdrawal,notes:e.target.value})} placeholder="سحب نقدي من الراتب"/></label><button className="primary-btn form-submit" type="submit" disabled={payrollSaving || employee.remaining<=0}><Plus size={17}/> تسجيل سحبة</button><button className="primary-btn form-submit" type="button" disabled={payrollSaving || employee.remaining<=0} onClick={()=>savePayrollTransaction('salary_payment',employee.remaining)}><Banknote size={17}/> صرف المتبقي ({money(employee.remaining)})</button></form><div className="panel-head"><div><h2>كشف حساب {employee.name}</h2><p>تفاصيل السحوبات وصرف الراتب للشهر المحدد</p></div></div><div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>{employeeTransactions.map(t=><tr key={t.id}><td>{new Date(t.createdAt).toLocaleString('ar-JO')}</td><td>{t.type==='withdrawal'?'سحب من الراتب':'صرف راتب'}</td><td>{t.notes||'—'}</td><td>{money(t.amount)}</td></tr>)}</tbody></table>{employeeTransactions.length===0 && <div className="table-empty">لا توجد سحوبات أو دفعات مسجلة لهذا الموظف في هذا الشهر.</div>}</div></> : <div className="table-empty">{employeesLoading?'جارٍ تحميل الموظفين...':'أضف موظفاً ثم اختره لعرض كشف حسابه.'}</div> })()}{notice && <p className="notice">{notice}</p>}</section> : active === 'الإيرادات' ? <section className="panel items-panel"><div className="panel-head"><div><h2>إدارة الإيرادات</h2><p>تسجيل الإيرادات الأخرى ومتابعة المقبوضات</p></div><span className="count-pill">{incomeEntries.length} حركة</span></div><form className="item-form" onSubmit={saveIncome}><label>التصنيف<select value={newIncome.category} onChange={e => setNewIncome({...newIncome,category:e.target.value})}><option>إيراد آخر</option><option>خدمات</option><option>توصيل</option><option>تعويضات</option><option>متنوع</option></select></label><label>وصف الإيراد<input value={newIncome.description} onChange={e => setNewIncome({...newIncome,description:e.target.value})} placeholder="مثال: إيراد خدمة توصيل"/></label><label>المبلغ (د.أ)<input type="number" min="0.001" step="0.001" value={newIncome.amount} onChange={e => setNewIncome({...newIncome,amount:e.target.value})} placeholder="0.000"/></label><label>طريقة القبض<select value={newIncome.paymentMethod} onChange={e => setNewIncome({...newIncome,paymentMethod:e.target.value})}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option><option value="card">بطاقة</option></select></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> حفظ الإيراد</button></form>{notice && <p className="notice">{notice}</p>}<div className="table-wrap"><table><thead><tr><th>رقم الحركة</th><th>التصنيف</th><th>الوصف</th><th>طريقة القبض</th><th>المبلغ</th><th>التاريخ</th></tr></thead><tbody>{incomeEntries.map(x => <tr key={x.id}><td><code>{x.incomeNo}</code></td><td>{x.category}</td><td><b>{x.description}</b></td><td>{({cash:'نقداً',bank:'تحويل بنكي',card:'بطاقة'} as Record<string,string>)[x.paymentMethod] || x.paymentMethod}</td><td>{money(x.amount)}</td><td>{new Date(x.createdAt).toLocaleDateString('ar-JO')}</td></tr>)}</tbody></table>{incomeEntries.length === 0 && <div className="table-empty">{incomeLoading ? 'جارٍ تحميل الإيرادات...' : 'لا توجد إيرادات مسجلة بعد.'}</div>}</div></section> : active === 'المصروفات' ? <section className="panel items-panel"><div className="panel-head"><div><h2>إدارة المصروفات</h2><p>تسجيل ومتابعة مصاريف المحل اليومية</p></div><span className="count-pill">{expenses.length} حركة</span></div><form className="item-form" onSubmit={saveExpense}><label>التصنيف<select value={newExpense.category} onChange={e => setNewExpense({...newExpense,category:e.target.value})}><option>تشغيل</option><option>رواتب</option><option>إيجار</option><option>كهرباء وماء</option><option>مواد خام</option><option>نقل وتوصيل</option><option>صيانة</option><option>أخرى</option></select></label><label>وصف المصروف<input value={newExpense.description} onChange={e => setNewExpense({...newExpense,description:e.target.value})} placeholder="مثال: فاتورة كهرباء المحل"/></label><label>المبلغ (د.أ)<input type="number" min="0.001" step="0.001" value={newExpense.amount} onChange={e => setNewExpense({...newExpense,amount:e.target.value})} placeholder="0.000"/></label><label>طريقة الدفع<select value={newExpense.paymentMethod} onChange={e => setNewExpense({...newExpense,paymentMethod:e.target.value})}><option value="cash">نقداً</option><option value="bank">تحويل بنكي</option><option value="card">بطاقة</option></select></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> حفظ المصروف</button></form>{notice && <p className="notice">{notice}</p>}<div className="table-wrap"><table><thead><tr><th>رقم الحركة</th><th>التصنيف</th><th>الوصف</th><th>طريقة الدفع</th><th>المبلغ</th><th>التاريخ</th></tr></thead><tbody>{expenses.map(x => <tr key={x.id}><td><code>{x.expenseNo}</code></td><td>{x.category}</td><td><b>{x.description}</b></td><td>{({cash:'نقداً',bank:'تحويل بنكي',card:'بطاقة'} as Record<string,string>)[x.paymentMethod] || x.paymentMethod}</td><td>{money(x.amount)}</td><td>{new Date(x.createdAt).toLocaleDateString('ar-JO')}</td></tr>)}</tbody></table>{expenses.length === 0 && <div className="table-empty">{expensesLoading ? 'جارٍ تحميل المصروفات...' : 'لا توجد مصروفات مسجلة. أضف أول مصروف من النموذج أعلاه.'}</div>}</div></section> : active === 'الأصناف' ? <section className="panel items-panel"><div className="panel-head"><div><h2>إدارة الأصناف</h2><p>تعريف المنتجات وأكوادها وأسعار وحدات البيع</p></div><span className="count-pill">{items.length} صنف</span></div><form className="item-form" onSubmit={saveItem}><label>كود الصنف<input value={newItem.code} onChange={e => setNewItem({...newItem,code:e.target.value})} placeholder="مثال: SW-001"/></label><label>اسم الصنف<input value={newItem.name} onChange={e => setNewItem({...newItem,name:e.target.value})} placeholder="مثال: بقلاوة بالفستق"/></label><label>وحدة البيع<select value={newItem.unit} onChange={e => setNewItem({...newItem,unit:e.target.value})}><option>كيلو</option><option>نصف كيلو</option><option>ربع كيلو</option><option>100 غرام</option><option>حبة</option><option>علبة</option><option>صينية</option></select></label><label>سعر البيع (د.أ)<input type="number" min="0" step="0.001" value={newItem.price} onChange={e => setNewItem({...newItem,price:e.target.value})} placeholder="0.000"/></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> حفظ الصنف</button></form>{notice && <p className="notice">{notice}</p>}<div className="table-wrap"><table><thead><tr><th>كود الصنف</th><th>اسم الصنف</th><th>وحدة البيع</th><th>سعر البيع</th></tr></thead><tbody>{filteredItems.map(i => <tr key={i.code}><td><code>{i.code}</code></td><td><b>{i.name}</b></td><td>{i.unit}</td><td>{money(i.price)}</td></tr>)}</tbody></table>{filteredItems.length === 0 && <div className="table-empty">{itemsLoading ? 'جارٍ تحميل الأصناف...' : 'لا توجد أصناف بعد. أضف أول صنف من النموذج أعلاه.'}</div>}</div></section> : <section className="panel coming-panel"><div className="coming-icon"><ClipboardList size={30}/></div><h2>{active}</h2><p>تم تجهيز القسم ضمن هيكل النظام. سيتم بناء وظائفه وربطها بقاعدة البيانات في مراحل التطوير التالية.</p><span className="coming-tag">قيد التطوير</span></section>}
           <footer>© {new Date().getFullYear()} حلويات الرضوان الشامية <span>•</span> نسخة التطوير الأولية</footer>
         </div>
