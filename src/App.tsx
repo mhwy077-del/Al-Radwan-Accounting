@@ -479,9 +479,9 @@ function App() {
             {notice && <p className="notice">{notice}</p>}
             <div className="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المورد</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>{purchases.map(p=><tr key={p.id}><td><code>{p.invoiceNo}</code></td><td>{p.supplierName||'—'}</td><td>{new Date(p.createdAt).toLocaleDateString('ar-JO')}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td><td>{money(p.due)}</td></tr>)}</tbody></table>{purchases.length===0&&<div className="table-empty">{purchasesLoading?'جارٍ تحميل المشتريات...':'لا توجد فواتير مشتريات بعد.'}</div>}</div>
           </section> : active === 'المخزون' ? <section className="panel items-panel">
-            <div className="panel-head"><div><h2>مخزون المواد والمستلزمات</h2><p>المشتريات تزيد الرصيد تلقائياً، والجرد الفعلي يحسب الفرق والاستهلاك/العجز.</p></div><span className="count-pill">{inventory.filter(x=>x.kind==='material').length} مادة</span></div>
+            <div className="panel-head"><div><h2>مخزون المواد والمستلزمات</h2><p>المشتريات تزيد الرصيد تلقائياً، والجرد الفعلي يحسب الفرق والاستهلاك/العجز.</p></div><span className="count-pill">{inventory.length} مادة</span></div>
             <form className="item-form" onSubmit={saveStocktake}>
-              <label>اختر المادة للجرد<select value={stocktakeMaterialId} onChange={e=>setStocktakeMaterialId(e.target.value)}><option value="">اختر مادة</option>{inventory.filter(x=>x.kind==='material').map(item=><option key={item.id} value={item.id}>{item.name} — المتبقي بالنظام: {item.stock} {item.unit}</option>)}</select></label>
+              <label>اختر المادة للجرد<select value={stocktakeMaterialId} onChange={e=>setStocktakeMaterialId(e.target.value)}><option value="">اختر مادة</option>{inventory.map(item=><option key={item.id} value={item.id}>{item.name} — المتبقي بالنظام: {item.stock} {item.unit}</option>)}</select></label>
               <label>الكمية الموجودة فعلياً<input type="number" min="0" step="0.001" value={stocktakeActual} onChange={e=>setStocktakeActual(e.target.value)} placeholder="عدّ الموجود وأدخل الكمية"/></label>
               <button className="primary-btn form-submit" type="submit" disabled={stocktakeSaving}>{stocktakeSaving?'جارٍ حفظ الجرد...':'حفظ الجرد وتحديث المخزون'}</button>
             </form>
