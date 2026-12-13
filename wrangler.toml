@@ -1,8 +1,11 @@
 name = "al-radwan-accounting"
+main = "./worker.ts"
 compatibility_date = "2026-12-13"
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"
