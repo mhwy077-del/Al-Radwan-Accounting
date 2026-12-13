@@ -602,7 +602,7 @@ function App() {
               <label>رقم الهاتف (اختياري)<input value={newParty.phone} onChange={e=>setNewParty({...newParty,phone:e.target.value})} placeholder="07xxxxxxxx"/></label>
               
               <label>نوع البضاعة / ملاحظات<input value={newParty.notes} onChange={e=>setNewParty({...newParty,notes:e.target.value})} placeholder="مثال: فستق حلبي، جوز، سمنة"/></label>
-              {!partyEditId && <label>التكلفة الإجمالية / الرصيد الافتتاحي (د.أ)<input type="number" min="0" step="0.001" value={newParty.totalCost} onChange={e=>setNewParty({...newParty,totalCost:e.target.value})} placeholder="مثال: 5000"/></label>}
+              <label>التكلفة الإجمالية / الرصيد الافتتاحي (د.أ)<input type="number" min="0" step="0.001" value={newParty.totalCost} onChange={e=>setNewParty({...newParty,totalCost:e.target.value})} placeholder="مثال: 5000"/></label>
               <button className="primary-btn form-submit" type="submit" disabled={partySaving}>{partySaving?'جارٍ الحفظ...':partyEditId?'حفظ التعديلات':'إضافة مورد'}</button>
               {partyEditId && <button className="text-btn" type="button" onClick={()=>{setPartyEditId('');setNewParty({name:'',phone:'',notes:'',totalCost:''})}}>إلغاء التعديل</button>}
             </form>
