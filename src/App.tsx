@@ -1,0 +1,116 @@
+import { useMemo, useState } from 'react'
+import {
+  LayoutDashboard, ShoppingCart, Package, Wallet, TrendingUp, TrendingDown,
+  Users, Truck, ClipboardList, FileText, Settings, Search, Bell, Plus,
+  ChevronDown, Menu, X, ArrowUpLeft, ArrowDownLeft, Boxes, Receipt,
+  Banknote, CalendarDays, MoreHorizontal, Sparkles, CakeSlice, LogOut,
+  CircleHelp, Barcode, Calculator, ChartNoAxesCombined
+} from 'lucide-react'
+
+type Section = 'الرئيسية' | 'نقطة البيع' | 'الأصناف' | 'المبيعات' | 'المشتريات' | 'المخزون' | 'المصروفات' | 'الإيرادات' | 'العملاء' | 'الموردون' | 'كشف الحساب' | 'التقارير' | 'الإعدادات'
+
+const navigation: { label: Section; icon: typeof LayoutDashboard; group: string }[] = [
+  { label: 'الرئيسية', icon: LayoutDashboard, group: 'عام' },
+  { label: 'نقطة البيع', icon: ShoppingCart, group: 'العمليات' },
+  { label: 'الأصناف', icon: Package, group: 'العمليات' },
+  { label: 'المبيعات', icon: Receipt, group: 'العمليات' },
+  { label: 'المشتريات', icon: Truck, group: 'العمليات' },
+  { label: 'المخزون', icon: Boxes, group: 'العمليات' },
+  { label: 'المصروفات', icon: TrendingDown, group: 'المالية' },
+  { label: 'الإيرادات', icon: TrendingUp, group: 'المالية' },
+  { label: 'العملاء', icon: Users, group: 'المالية' },
+  { label: 'الموردون', icon: Users, group: 'المالية' },
+  { label: 'كشف الحساب', icon: FileText, group: 'التقارير' },
+  { label: 'التقارير', icon: ChartNoAxesCombined, group: 'التقارير' },
+  { label: 'الإعدادات', icon: Settings, group: 'النظام' },
+]
+
+const money = (n: number) => new Intl.NumberFormat('ar-JO', { style: 'currency', currency: 'JOD', maximumFractionDigits: 2 }).format(n)
+
+function App() {
+  const [active, setActive] = useState<Section>('الرئيسية')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [showQuick, setShowQuick] = useState(false)
+  const [items, setItems] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('radwan-items') || '[]') as {code:string;name:string;unit:string;price:number}[] }
+    catch { return [] as {code:string;name:string;unit:string;price:number}[] }
+  })
+  const [newItem, setNewItem] = useState({ code: '', name: '', unit: 'كيلو', price: '' })
+  const [notice, setNotice] = useState('')
+
+  const filteredItems = useMemo(() => items.filter(i => (i.name + i.code).toLowerCase().includes(search.toLowerCase())), [items, search])
+
+  function saveItem(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newItem.code.trim() || !newItem.name.trim() || !newItem.price || Number(newItem.price) < 0) {
+      setNotice('يرجى إدخال كود الصنف واسمه وسعر صحيح')
+      return
+    }
+    if (items.some(i => i.code === newItem.code.trim())) {
+      setNotice('كود الصنف مستخدم مسبقاً')
+      return
+    }
+    const updated = [...items, { ...newItem, code: newItem.code.trim(), name: newItem.name.trim(), price: Number(newItem.price) }]
+    setItems(updated)
+    localStorage.setItem('radwan-items', JSON.stringify(updated))
+    setNewItem({ code: '', name: '', unit: 'كيلو', price: '' })
+    setNotice('تمت إضافة الصنف إلى قائمة العرض على هذا الجهاز')
+  }
+
+  const stats = [
+    { title: 'مبيعات اليوم', value: '٠٫٠٠ د.أ', note: 'لا توجد فواتير مسجلة', icon: ShoppingCart, tone: 'blue' },
+    { title: 'المصروفات', value: '٠٫٠٠ د.أ', note: 'إجمالي المصروفات اليوم', icon: Wallet, tone: 'orange' },
+    { title: 'صافي الربح', value: '—', note: 'يظهر بعد تسجيل العمليات', icon: TrendingUp, tone: 'green' },
+    { title: 'أصناف مسجلة', value: String(items.length), note: 'أصناف محفوظة محلياً للعرض الأولي', icon: Package, tone: 'violet' },
+  ]
+
+  const groups = ['عام', 'العمليات', 'المالية', 'التقارير', 'النظام']
+
+  return (
+    <div className="app-shell">
+      {sidebarOpen && <button className="mobile-scrim" aria-label="إغلاق القائمة" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
+        <div className="brand">
+          <div className="brand-mark"><CakeSlice size={25} /></div>
+          <div><strong>حلويات الرضوان</strong><span>النظام الإداري والمحاسبي</span></div>
+          <button className="icon-btn close-sidebar" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X size={19}/></button>
+        </div>
+        <div className="branch-switch"><div className="branch-avatar">ر</div><div><b>الفرع الرئيسي</b><small>الإدارة العامة</small></div><ChevronDown size={16}/></div>
+        <nav>
+          {groups.map(group => <div className="nav-group" key={group}>
+            <p>{group}</p>
+            {navigation.filter(n => n.group === group).map(n => {
+              const Icon = n.icon
+              return <button key={n.label} className={`nav-link ${active === n.label ? 'active' : ''}`} onClick={() => { setActive(n.label); setSidebarOpen(false) }}>
+                <Icon size={18}/><span>{n.label}</span>{n.label === 'نقطة البيع' && <em>POS</em>}
+              </button>
+            })}
+          </div>)}
+        </nav>
+        <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={18}/></div><b>تحتاج مساعدة؟</b><span>مركز المساعدة والإرشادات</span></div><div className="user-row"><div className="user-avatar">م</div><div><b>مدير النظام</b><small>حساب تجريبي للواجهة</small></div><MoreHorizontal size={19}/></div></div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="topbar-start"><button className="icon-btn menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="فتح القائمة"><Menu/></button><div className="breadcrumb">النظام الإداري <span>/</span> <b>{active}</b></div></div>
+          <div className="topbar-actions"><label className="search-box"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن صنف أو كود..." /></label><button className="icon-btn notification" aria-label="الإشعارات"><Bell size={19}/><i/></button><div className="today"><CalendarDays size={16}/><span>اليوم</span></div></div>
+        </header>
+
+        <div className="content">
+          <section className="welcome-row"><div><div className="eyebrow"><Sparkles size={14}/> لوحة التحكم</div><h1>أهلاً بك في <span>حلويات الرضوان الشامية</span></h1><p>نظرة عامة على حركة المحل وأهم المؤشرات المالية والتشغيلية.</p></div><button className="primary-btn" onClick={() => setShowQuick(v => !v)}><Plus size={18}/> عملية جديدة</button></section>
+          {showQuick && <div className="quick-actions"><button onClick={() => setActive('نقطة البيع')}><ShoppingCart/> فاتورة بيع</button><button onClick={() => setActive('الأصناف')}><Package/> إضافة صنف</button><button onClick={() => setActive('المصروفات')}><Wallet/> تسجيل مصروف</button></div>}
+
+          {active === 'الرئيسية' ? <>
+            <section className="stats-grid">{stats.map((s) => { const Icon = s.icon; return <article className="stat-card" key={s.title}><div className="stat-top"><span>{s.title}</span><div className={`stat-icon ${s.tone}`}><Icon size={19}/></div></div><strong>{s.value}</strong><small>{s.note}</small></article> })}</section>
+            <section className="dashboard-grid"><article className="panel chart-panel"><div className="panel-head"><div><h2>ملخص المبيعات</h2><p>نظرة عامة على أداء المبيعات</p></div><button className="period-btn">هذا الأسبوع <ChevronDown size={15}/></button></div><div className="empty-chart"><div className="chart-illustration"><ChartNoAxesCombined size={35}/></div><b>بانتظار أول عملية بيع</b><span>عند تسجيل الفواتير ستظهر حركة المبيعات هنا.</span></div></article><article className="panel"><div className="panel-head"><div><h2>الوصول السريع</h2><p>أهم أقسام النظام</p></div></div><div className="shortcut-list"><button onClick={() => setActive('نقطة البيع')}><span className="shortcut-icon blue"><ShoppingCart/></span><span><b>نقطة البيع</b><small>إنشاء فاتورة جديدة</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('الأصناف')}><span className="shortcut-icon violet"><Barcode/></span><span><b>إدارة الأصناف</b><small>الأكواد والأسعار والوحدات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('المخزون')}><span className="shortcut-icon green"><Boxes/></span><span><b>حركة المخزون</b><small>الكميات والجرد والتنبيهات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('التقارير')}><span className="shortcut-icon orange"><Calculator/></span><span><b>التقارير المالية</b><small>مراجعة الأداء والحسابات</small></span><ArrowUpLeft size={16}/></button></div></article></section>
+            <section className="panel activity-panel"><div className="panel-head"><div><h2>آخر العمليات</h2><p>أحدث الحركات المسجلة في النظام</p></div><button className="text-btn" onClick={() => setActive('المبيعات')}>عرض الكل <ArrowUpLeft size={15}/></button></div><div className="empty-activity"><Receipt size={23}/><span>لا توجد عمليات مسجلة حتى الآن</span></div></section>
+          </> : active === 'الأصناف' ? <section className="panel items-panel"><div className="panel-head"><div><h2>إدارة الأصناف</h2><p>تعريف المنتجات وأكوادها وأسعار وحدات البيع</p></div><span className="count-pill">{items.length} صنف</span></div><form className="item-form" onSubmit={saveItem}><label>كود الصنف<input value={newItem.code} onChange={e => setNewItem({...newItem,code:e.target.value})} placeholder="مثال: SW-001"/></label><label>اسم الصنف<input value={newItem.name} onChange={e => setNewItem({...newItem,name:e.target.value})} placeholder="مثال: بقلاوة بالفستق"/></label><label>وحدة البيع<select value={newItem.unit} onChange={e => setNewItem({...newItem,unit:e.target.value})}><option>كيلو</option><option>نصف كيلو</option><option>ربع كيلو</option><option>100 غرام</option><option>حبة</option><option>علبة</option><option>صينية</option></select></label><label>سعر البيع (د.أ)<input type="number" min="0" step="0.001" value={newItem.price} onChange={e => setNewItem({...newItem,price:e.target.value})} placeholder="0.000"/></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> حفظ الصنف</button></form>{notice && <p className="notice">{notice}</p>}<div className="table-wrap"><table><thead><tr><th>كود الصنف</th><th>اسم الصنف</th><th>وحدة البيع</th><th>سعر البيع</th></tr></thead><tbody>{filteredItems.map(i => <tr key={i.code}><td><code>{i.code}</code></td><td><b>{i.name}</b></td><td>{i.unit}</td><td>{money(i.price)}</td></tr>)}</tbody></table>{filteredItems.length === 0 && <div className="table-empty">لا توجد أصناف بعد. أضف أول صنف من النموذج أعلاه.</div>}</div></section> : <section className="panel coming-panel"><div className="coming-icon"><ClipboardList size={30}/></div><h2>{active}</h2><p>تم تجهيز القسم ضمن هيكل النظام. سيتم بناء وظائفه وربطها بقاعدة البيانات في مراحل التطوير التالية.</p><span className="coming-tag">قيد التطوير</span></section>}
+          <footer>© {new Date().getFullYear()} حلويات الرضوان الشامية <span>•</span> نسخة التطوير الأولية</footer>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default App
