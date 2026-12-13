@@ -168,7 +168,7 @@ function App() {
   useEffect(() => {
     let cancelled = false
     fetch('/api/supplier-ledger').then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'تعذر تحميل الموردين'); return data.suppliers as typeof parties })
-      .then(rows => { if (!cancelled) { setParties(rows); if (!supplierLedgerId && rows.length) setSupplierLedgerId(rows[0].id) } })
+       .then(rows => { if (!cancelled) setParties(rows) })
       .catch(() => { if (!cancelled) setNotice('تعذر تحميل الموردين من قاعدة البيانات') })
       .finally(() => { if (!cancelled) setPartiesLoading(false) })
     return () => { cancelled = true }
@@ -274,7 +274,7 @@ function App() {
     setPurchaseSaving(true)
     try {
       const response = await fetch('/api/purchases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        supplierName:purchaseSupplier.trim(),items:purchaseCart.map(line=>({materialName:line.materialName,unit:line.unit,quantity:line.quantity,lineTotal:line.lineTotal})),
+        supplierId:purchaseSupplier||null,items:purchaseCart.map(line=>({materialName:line.materialName,unit:line.unit,quantity:line.quantity,lineTotal:line.lineTotal})),
         paid,paymentMethod:purchasePaymentMethod
       })})
       const data = await response.json()
@@ -282,6 +282,7 @@ function App() {
       setPurchases(current=>[data.purchase,...current])
       setPurchaseCart([])
       setPurchaseSupplier('')
+      setPurchaseMaterialName('');setPurchaseQuantity('1');setPurchaseLineTotal('')
       setPurchasePaid('')
       setPurchasePaymentMethod('cash')
       const inventoryResponse=await fetch('/api/inventory')
@@ -426,7 +427,7 @@ function App() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'تعذر حفظ بيانات المورد')
       if (partyEditId) setParties(current => current.map(p=>p.id===partyEditId?{...p,...data.party}:p))
-      else { setParties(current => [...current,data.party]); setSupplierLedgerId(data.party.id) }
+      else setParties(current => [...current,data.party])
       setPartyEditId('')
       setNewParty({name:'',phone:'',notes:'',totalCost:''})
       setNotice(partyEditId?'تم تعديل بيانات المورد':'تمت إضافة المورد بنجاح')
@@ -456,7 +457,7 @@ function App() {
       const response=await fetch('/api/supplier-ledger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...supplierPayment,supplierId:supplierLedgerId,amount})})
       const data=await response.json()
       if(!response.ok)throw new Error(data.error||'تعذر تسجيل الدفعة')
-      setSupplierPayment({...supplierPayment,amount:'',notes:''})
+      setSupplierPayment({amount:'',date:jordanToday(),paymentMethod:'cash',notes:''})
       const refresh=await fetch('/api/supplier-ledger?supplierId='+encodeURIComponent(supplierLedgerId))
       const ledger=await refresh.json()
       if(!refresh.ok)throw new Error(ledger.error||'تم تسجيل الدفعة لكن تعذر تحديث الكشف')
@@ -581,7 +582,7 @@ function App() {
           </section> : active === 'المبيعات' ? <section className="panel items-panel"><div className="panel-head"><div><h2>فواتير المبيعات</h2><p>سجل الفواتير المعتمدة والمبالغ المتبقية</p></div><button className="primary-btn" onClick={()=>setActive('نقطة البيع')}><Plus size={16}/> فاتورة جديدة</button></div><div className="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>الخصم</th><th>الصافي</th><th>المقبوض</th><th>المتبقي</th><th>الدفع</th><th>إجراء</th></tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><code>{s.invoiceNo}</code></td><td>{new Date(s.createdAt).toLocaleDateString('ar-JO')}</td><td>{money(s.subtotal)}</td><td>{money(s.discount)}</td><td><b>{money(s.total)}</b></td><td>{money(s.paid)}</td><td>{money(s.due)}</td><td>{({cash:'نقداً',bank:'تحويل',card:'بطاقة',credit:'آجل'} as Record<string,string>)[s.paymentMethod]||s.paymentMethod}</td><td><button className="text-btn" type="button" onClick={()=>deleteRecord('sale',s.id)}><Trash2 size={15}/> إلغاء</button></td></tr>)}</tbody></table>{sales.length===0 && <div className="table-empty">{salesLoading?'جارٍ تحميل الفواتير...':'لا توجد فواتير مبيعات مسجلة بعد.'}</div>}</div></section> : active === 'المشتريات' ? <section className="panel items-panel">
             <div className="panel-head"><div><h2>إضافة فاتورة مشتريات</h2><p>أدخل أي مادة خام أو مستلزم تشتريه، دون الحاجة لتعريفه مسبقاً ضمن الأصناف.</p></div><span className="count-pill">{purchases.length} فاتورة</span></div>
             <form className="item-form" onSubmit={e=>e.preventDefault()}>
-              <label>اسم المورد (اختياري)<input value={purchaseSupplier} onChange={e=>setPurchaseSupplier(e.target.value)} placeholder="اسم المورد"/></label>
+              <label>اختر المورد<select value={purchaseSupplier} onChange={e=>setPurchaseSupplier(e.target.value)}><option value="">اختر المورد</option>{parties.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
               <label>اسم المادة أو المستلزم<input value={purchaseMaterialName} onChange={e=>setPurchaseMaterialName(e.target.value)} placeholder="مثال: سمنة، فستق، زيت، ورق، علب"/></label>
               <label>وحدة القياس<select value={purchaseUnit} onChange={e=>setPurchaseUnit(e.target.value)}><option>كيلو</option><option>غرام</option><option>طن</option><option>تنكة</option><option>لتر</option><option>علبة</option><option>كرتونة</option><option>رزمة</option><option>حبة</option><option>كيس</option><option>قطعة</option><option>وحدة</option></select></label>
               <label>الكمية<input type="number" min="0.001" step="0.001" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)} placeholder="مثال: 20"/></label>
@@ -591,7 +592,7 @@ function App() {
             {purchaseCart.length>0 && <><div className="table-wrap"><table><thead><tr><th>المادة</th><th>الكمية</th><th>التكلفة الإجمالية</th><th>إجراء</th></tr></thead><tbody>{purchaseCart.map((line,index)=><tr key={line.materialName+line.unit+index}><td><b>{line.materialName}</b></td><td>{line.quantity} {line.unit}</td><td>{money(line.lineTotal)}</td><td><button className="text-btn" type="button" onClick={()=>setPurchaseCart(rows=>rows.filter((_,i)=>i!==index))}><Trash2 size={15}/> مسح</button></td></tr>)}</tbody></table></div>
               <form className="item-form" onSubmit={savePurchase}><label>إجمالي الفاتورة<strong>{money(purchaseTotal)}</strong></label><label>المبلغ المدفوع<input type="number" min="0" max={purchaseTotal} step="0.001" value={purchasePaid} onChange={e=>setPurchasePaid(e.target.value)} placeholder={purchaseTotal.toFixed(3)}/></label><label>طريقة الدفع<select value={purchasePaymentMethod} onChange={e=>setPurchasePaymentMethod(e.target.value)}><option value="cash">نقداً</option><option value="card">بطاقة</option><option value="bank">تحويل بنكي</option></select></label><button className="primary-btn form-submit" type="submit" disabled={purchaseSaving}>{purchaseSaving?'جارٍ الحفظ...':'إضافة فاتورة المشتريات'}</button></form></>}
             {notice && <p className="notice">{notice}</p>}
-            <div className="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المورد</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>حالة الفاتورة</th><th>إجراء</th></tr></thead><tbody>{purchases.map(p=><tr key={p.id}><td><code>{p.invoiceNo}</code></td><td>{p.supplierName||'—'}</td><td>{new Date(p.createdAt).toLocaleDateString('ar-JO')}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td><td>{money(p.due)}</td><td>{p.due<=0?'مدفوعة بالكامل':p.paid>0?'مدفوعة جزئياً':'غير مدفوعة'}</td><td><button className="text-btn" type="button" onClick={()=>deleteRecord('purchase',p.id)}><Trash2 size={15}/> إلغاء</button></td></tr>)}</tbody></table>{purchases.length===0&&<div className="table-empty">{purchasesLoading?'جارٍ تحميل المشتريات...':'لا توجد فواتير مشتريات بعد.'}</div>}</div>
+            <div className="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المورد</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>حالة الفاتورة</th><th>إجراء</th></tr></thead><tbody>{purchases.map(p=><tr key={p.id}><td><code>{p.invoiceNo}</code></td><td>{p.supplierName||'—'}</td><td>{new Date(p.createdAt).toLocaleDateString('ar-JO')}</td><td>{money(p.total)}</td><td>{money(p.paid)}</td><td>{money(p.due)}</td><td>{p.due<=0?'مكتملة':p.paid>0?'مدفوعة جزئياً':'غير مكتملة'}</td><td><button className="text-btn" type="button" onClick={()=>deleteRecord('purchase',p.id)}><Trash2 size={15}/> إلغاء</button></td></tr>)}</tbody></table>{purchases.length===0&&<div className="table-empty">{purchasesLoading?'جارٍ تحميل المشتريات...':'لا توجد فواتير مشتريات بعد.'}</div>}</div>
           </section> : active === 'المخزون' ? <section className="panel items-panel">
             <div className="panel-head"><div><h2>مخزون المواد والمستلزمات</h2><p>المشتريات تزيد الرصيد تلقائياً، والجرد الفعلي يحسب الفرق والاستهلاك/العجز.</p></div><span className="count-pill">{inventory.length} مادة</span></div>
             <form className="item-form" onSubmit={saveStocktake}>
