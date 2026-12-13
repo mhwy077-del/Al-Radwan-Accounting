@@ -8,6 +8,7 @@ import { onRequestGet as getPayrollTransactions, onRequestPost as createPayrollT
 import { onRequestGet as getBranchSales, onRequestPost as createBranchSale } from './functions/api/branch-sales'
 import { onRequestGet as getPurchases, onRequestPost as createPurchase } from './functions/api/purchases'
 import { onRequestGet as getInventory, onRequestPost as saveInventoryCount } from './functions/api/inventory'
+import { onRequestGet as getParties, onRequestPost as createParty, onRequestPut as updateParty } from './functions/api/parties'
 
 interface Env {
   DB: D1Database
@@ -16,7 +17,7 @@ interface Env {
 
 type Handler = (context: { request: Request; env: Env }) => Response | Promise<Response>
 
-const routes: Record<string, { GET?: Handler; POST?: Handler }> = {
+const routes: Record<string, { GET?: Handler; POST?: Handler; PUT?: Handler }> = {
   '/api/health': { GET: getHealth as unknown as Handler },
   '/api/products': { GET: getProducts as unknown as Handler, POST: createProduct as unknown as Handler },
   '/api/sales': { GET: getSales as unknown as Handler, POST: createSale as unknown as Handler },
@@ -27,6 +28,7 @@ const routes: Record<string, { GET?: Handler; POST?: Handler }> = {
   '/api/branch-sales': { GET: getBranchSales as unknown as Handler, POST: createBranchSale as unknown as Handler },
   '/api/purchases': { GET: getPurchases as unknown as Handler, POST: createPurchase as unknown as Handler },
   '/api/inventory': { GET: getInventory as unknown as Handler, POST: saveInventoryCount as unknown as Handler },
+  '/api/parties': { GET: getParties as unknown as Handler, POST: createParty as unknown as Handler, PUT: updateParty as unknown as Handler },
 }
 
 export default {
@@ -34,7 +36,7 @@ export default {
     const url = new URL(request.url)
     if (url.pathname.startsWith('/api/')) {
       const route = routes[url.pathname]
-      const handler = route?.[request.method as 'GET' | 'POST']
+      const handler = route?.[request.method as 'GET' | 'POST' | 'PUT']
       if (!handler) {
         return Response.json(
           { ok: false, error: route ? 'طريقة الطلب غير مدعومة' : 'المسار غير موجود' },
