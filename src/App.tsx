@@ -4,7 +4,7 @@ import {
   Users, Truck, ClipboardList, FileText, Settings, Search, Bell, Plus,
   ChevronDown, Menu, X, ArrowUpLeft, ArrowDownLeft, Boxes, Receipt,
   Banknote, CalendarDays, MoreHorizontal, Sparkles, CakeSlice, LogOut,
-  CircleHelp, Barcode, Calculator, ChartNoAxesCombined
+  CircleHelp, Barcode, Calculator, ChartNoAxesCombined, Trash2
 } from 'lucide-react'
 
 type Section = 'الرئيسية' | 'نقطة البيع' | 'الأصناف' | 'المبيعات' | 'المشتريات' | 'المخزون' | 'المصروفات' | 'الإيرادات' | 'الموظفون والرواتب' | 'الموردون' | 'كشف الحساب' | 'التقارير' | 'الإعدادات'
@@ -371,6 +371,44 @@ function App() {
       setNotice(type==='withdrawal'?'تم تسجيل السحبة وتحديث المتبقي':'تم صرف المتبقي من الراتب وإغلاق مستحقات هذا الشهر')
     } catch(error) { setNotice(error instanceof Error ? error.message : 'تعذر تسجيل الحركة') }
     finally { setPayrollSaving(false) }
+  }
+
+  async function deleteRecord(kind: 'income'|'expense'|'branch-sale'|'sale'|'purchase'|'product'|'material'|'employee'|'payroll-transaction'|'supplier-payment'|'supplier', id: string) {
+    const labels: Record<string,string> = { income:'الإيراد', expense:'المصروف', 'branch-sale':'سجل مبيعات الفرع', sale:'فاتورة البيع', purchase:'فاتورة الشراء', product:'الصنف', material:'المادة', employee:'الموظف', 'payroll-transaction':'حركة الراتب', 'supplier-payment':'دفعة المورد', supplier:'المورد' }
+    if (!window.confirm('هل أنت متأكد من حذف/إلغاء ' + (labels[kind] || 'السجل') + '؟')) return
+    try {
+      const response = await fetch('/api/delete-record', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind,id}) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'تعذر حذف السجل')
+      if (kind==='income') setIncomeEntries(rows=>rows.filter(x=>x.id!==id))
+      if (kind==='expense') setExpenses(rows=>rows.filter(x=>x.id!==id))
+      if (kind==='branch-sale') setBranchSales(rows=>rows.filter(x=>x.id!==id))
+      if (kind==='sale') setSales(rows=>rows.filter(x=>x.id!==id))
+      if (kind==='purchase') {
+        setPurchases(rows=>rows.filter(x=>x.id!==id))
+        const [stockResponse, ledgerResponse] = await Promise.all([fetch('/api/inventory'), supplierLedgerId ? fetch('/api/supplier-ledger?supplierId='+encodeURIComponent(supplierLedgerId)) : Promise.resolve(null)])
+        const stockData=await stockResponse.json(); if(stockResponse.ok)setInventory(stockData.items)
+        if(ledgerResponse){const ledger=await ledgerResponse.json();if(ledgerResponse.ok){setSupplierTransactions(ledger.transactions);setSupplierBalance(ledger.balance)}}
+      }
+      if (kind==='product') setItems(rows=>rows.filter(x=>x.id!==id))
+      if (kind==='material') setInventory(rows=>rows.filter(x=>x.id!==id))
+      if (kind==='employee') { setEmployees(rows=>rows.filter(x=>x.id!==id)); if(selectedEmployeeId===id){setSelectedEmployeeId('');setEmployeeTransactions([])} }
+      if (kind==='payroll-transaction') {
+        const [employeesResponse,transactionsResponse]=await Promise.all([fetch('/api/employees?month='+payrollMonth),selectedEmployeeId?fetch('/api/payroll-transactions?employeeId='+encodeURIComponent(selectedEmployeeId)+'&period='+payrollMonth):Promise.resolve(null)])
+        const employeeData=await employeesResponse.json();if(employeesResponse.ok)setEmployees(employeeData.employees)
+        if(transactionsResponse){const transactionData=await transactionsResponse.json();if(transactionsResponse.ok)setEmployeeTransactions(transactionData.transactions)}
+      }
+      if (kind==='supplier-payment' && supplierLedgerId) {
+        const ledgerResponse=await fetch('/api/supplier-ledger?supplierId='+encodeURIComponent(supplierLedgerId))
+        const ledger=await ledgerResponse.json()
+        if(ledgerResponse.ok){setSupplierTransactions(ledger.transactions);setSupplierBalance(ledger.balance)}
+      }
+      if (kind==='supplier') {
+        setParties(rows=>rows.filter(x=>x.id!==id))
+        if(supplierLedgerId===id){setSupplierLedgerId('');setSupplierTransactions([]);setSupplierBalance(0)}
+      }
+      setNotice(kind==='sale'||kind==='purchase'?'تم إلغاء الفاتورة مع الاحتفاظ بسجلها المحاسبي':'تم حذف السجل بنجاح')
+    } catch(error) { setNotice(error instanceof Error?error.message:'تعذر حذف السجل') }
   }
 
   const filteredItems = useMemo(() => items.filter(i => (i.name + i.code).toLowerCase().includes(search.toLowerCase())), [items, search])
