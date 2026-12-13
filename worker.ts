@@ -6,7 +6,7 @@ import { onRequestGet as getExpenses, onRequestPost as createExpense } from './f
 
 interface Env {
   DB: D1Database
-  ASSETS: Fetcher
+  ASSETS: { fetch(request: Request): Promise<Response> }
 }
 
 type Handler = (context: { request: Request; env: Env }) => Response | Promise<Response>
