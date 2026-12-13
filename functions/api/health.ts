@@ -17,6 +17,7 @@ const requiredTables = [
   'journal_lines',
   'employees',
   'employee_payroll_transactions',
+  'branch_daily_sales',
 ]
 
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
