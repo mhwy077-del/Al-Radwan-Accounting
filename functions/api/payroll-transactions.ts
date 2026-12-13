@@ -35,6 +35,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!employeeId || !type || !period || !Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
     return json({ ok: false, error: 'تحقق من الموظف ونوع الحركة والشهر والمبلغ' }, 400)
   }
+  const amountFils = Math.round(amount * 1000)
+  if (amountFils <= 0) return json({ ok: false, error: 'المبلغ أقل من أصغر وحدة نقدية مسموحة' }, 400)
   try {
     const id = crypto.randomUUID()
     const insert = await env.DB.prepare(`
