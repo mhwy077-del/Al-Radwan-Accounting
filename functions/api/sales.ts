@@ -36,12 +36,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   try {
     for (const [productId, quantity] of quantities) {
       const row = await env.DB.prepare(
-        'SELECT id, name, sale_price_fils FROM products WHERE id = ? AND is_active = 1'
+        'SELECT id, name, sale_price_fils, stock_milli_units FROM products WHERE id = ? AND is_active = 1'
       ).bind(productId).first<Record<string, unknown>>()
       if (!row) return json({ok:false,error:'أحد الأصناف غير موجود أو غير فعال'},404)
       const unitPrice = Number(row.sale_price_fils)
       const quantityMilli = Math.round(quantity * 1000)
       if (!Number.isSafeInteger(quantityMilli) || quantityMilli <= 0) return json({ok:false,error:'كمية الصنف أكبر من الحد المسموح'},400)
+      if (Number(row.stock_milli_units) < quantityMilli) return json({ok:false,error:'المخزون غير كافٍ للصنف: '+String(row.name)},409)
       lines.push({productId,name:String(row.name),quantity:quantityMilli,unitPrice,lineTotal:Math.round(quantityMilli * unitPrice / 1000)})
     }
     const subtotal = lines.reduce((sum,line)=>sum+line.lineTotal,0)
