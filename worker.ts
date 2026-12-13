@@ -7,7 +7,7 @@ import { onRequestGet as getEmployees, onRequestPost as createEmployee } from '.
 import { onRequestGet as getPayrollTransactions, onRequestPost as createPayrollTransaction } from './functions/api/payroll-transactions'
 import { onRequestGet as getBranchSales, onRequestPost as createBranchSale } from './functions/api/branch-sales'
 import { onRequestGet as getPurchases, onRequestPost as createPurchase } from './functions/api/purchases'
-import { onRequestGet as getInventory } from './functions/api/inventory'
+import { onRequestGet as getInventory, onRequestPost as saveInventoryCount } from './functions/api/inventory'
 
 interface Env {
   DB: D1Database
@@ -26,7 +26,7 @@ const routes: Record<string, { GET?: Handler; POST?: Handler }> = {
   '/api/payroll-transactions': { GET: getPayrollTransactions as unknown as Handler, POST: createPayrollTransaction as unknown as Handler },
   '/api/branch-sales': { GET: getBranchSales as unknown as Handler, POST: createBranchSale as unknown as Handler },
   '/api/purchases': { GET: getPurchases as unknown as Handler, POST: createPurchase as unknown as Handler },
-  '/api/inventory': { GET: getInventory as unknown as Handler },
+  '/api/inventory': { GET: getInventory as unknown as Handler, POST: saveInventoryCount as unknown as Handler },
 }
 
 export default {
