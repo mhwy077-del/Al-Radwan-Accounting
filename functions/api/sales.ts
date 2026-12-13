@@ -36,13 +36,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   try {
     for (const [productId, quantity] of quantities) {
       const row = await env.DB.prepare(
-        'SELECT id, name, sale_price_fils, stock_milli_units FROM products WHERE id = ? AND is_active = 1'
+        'SELECT id, name, sale_price_fils FROM products WHERE id = ? AND is_active = 1'
       ).bind(productId).first<Record<string, unknown>>()
       if (!row) return json({ok:false,error:'أحد الأصناف غير موجود أو غير فعال'},404)
       const unitPrice = Number(row.sale_price_fils)
       const quantityMilli = Math.round(quantity * 1000)
       if (!Number.isSafeInteger(quantityMilli) || quantityMilli <= 0) return json({ok:false,error:'كمية الصنف أكبر من الحد المسموح'},400)
-      if (Number(row.stock_milli_units) < quantityMilli) return json({ok:false,error:'المخزون غير كافٍ للصنف: '+String(row.name)},409)
       lines.push({productId,name:String(row.name),quantity:quantityMilli,unitPrice,lineTotal:Math.round(quantityMilli * unitPrice / 1000)})
     }
     const subtotal = lines.reduce((sum,line)=>sum+line.lineTotal,0)
@@ -62,12 +61,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       statements.push(env.DB.prepare(
         'INSERT INTO sale_items (id, sale_id, product_id, product_name, quantity_milli_units, unit_price_fils, line_total_fils) VALUES (?, ?, ?, ?, ?, ?, ?)'
       ).bind(itemId,id,line.productId,line.name,line.quantity,line.unitPrice,line.lineTotal))
-      statements.push(env.DB.prepare(
-        'UPDATE products SET stock_milli_units = stock_milli_units - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-      ).bind(line.quantity,line.productId))
-      statements.push(env.DB.prepare(
-        'INSERT INTO inventory_movements (id, product_id, movement_type, quantity_delta_milli_units, reference_type, reference_id, notes) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).bind(crypto.randomUUID(),line.productId,'sale',-line.quantity,'sale',id,invoiceNo))
     }
     await env.DB.batch(statements)
     return json({ok:true,sale:{id,invoiceNo,subtotal:subtotal/1000,discount:discountFils/1000,total:total/1000,paid:paidFils/1000,due:(total-paidFils)/1000,paymentMethod,createdAt:new Date().toISOString(),items:lines.map(line=>({...line,quantity:line.quantity/1000,unitPrice:line.unitPrice/1000,lineTotal:line.lineTotal/1000}))}},201)
