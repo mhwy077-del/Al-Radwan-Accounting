@@ -1,7 +1,9 @@
 interface Env { DB: D1Database }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  const requestedMonth = new URL(request.url).searchParams.get('month') || ''
+  const month = /^\\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 7)
   try {
     const result = await env.DB.prepare(`
       SELECT e.id, e.name, e.phone, e.monthly_salary_fils, e.is_active, e.notes, e.created_at,
@@ -9,10 +11,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
         COALESCE(SUM(CASE WHEN t.transaction_type = 'salary_payment' THEN t.amount_fils ELSE 0 END), 0) AS paid_fils
       FROM employees e
       LEFT JOIN employee_payroll_transactions t ON t.employee_id = e.id
-        AND t.period = strftime('%Y-%m', 'now', '+3 hours')
+        AND t.period = ?
       GROUP BY e.id
       ORDER BY e.is_active DESC, e.name COLLATE NOCASE
-    `).all()
+    `).bind(month).all()
     return json({ ok: true, employees: result.results.map((r: Record<string, unknown>) => ({
       id: r.id, name: r.name, phone: r.phone, monthlySalary: Number(r.monthly_salary_fils) / 1000,
       isActive: Number(r.is_active) === 1, notes: r.notes,
