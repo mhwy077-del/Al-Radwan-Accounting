@@ -5,7 +5,7 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
   try {
     const result = await env.DB.prepare(
-      'SELECT id, invoice_no, subtotal_fils, discount_fils, total_fils, paid_fils, payment_method, status, created_at FROM sales ORDER BY created_at DESC LIMIT 200'
+      'SELECT id, invoice_no, subtotal_fils, discount_fils, total_fils, paid_fils, payment_method, status, created_at FROM sales WHERE status = 'posted' ORDER BY created_at DESC LIMIT 200'
     ).all()
     return json({ ok: true, sales: result.results.map((r: Record<string, unknown>) => ({
       id:r.id, invoiceNo:r.invoice_no, subtotal:Number(r.subtotal_fils)/1000,
