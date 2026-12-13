@@ -9,6 +9,7 @@ import { onRequestGet as getBranchSales, onRequestPost as createBranchSale } fro
 import { onRequestGet as getPurchases, onRequestPost as createPurchase } from './functions/api/purchases'
 import { onRequestGet as getInventory, onRequestPost as saveInventoryCount } from './functions/api/inventory'
 import { onRequestGet as getParties, onRequestPost as createParty, onRequestPut as updateParty } from './functions/api/parties'
+import { onRequestGet as getSupplierLedger, onRequestPost as createSupplierPayment } from './functions/api/supplier-ledger'
 
 interface Env {
   DB: D1Database
@@ -29,6 +30,7 @@ const routes: Record<string, { GET?: Handler; POST?: Handler; PUT?: Handler }> =
   '/api/purchases': { GET: getPurchases as unknown as Handler, POST: createPurchase as unknown as Handler },
   '/api/inventory': { GET: getInventory as unknown as Handler, POST: saveInventoryCount as unknown as Handler },
   '/api/parties': { GET: getParties as unknown as Handler, POST: createParty as unknown as Handler, PUT: updateParty as unknown as Handler },
+  '/api/supplier-ledger': { GET: getSupplierLedger as unknown as Handler, POST: createSupplierPayment as unknown as Handler },
 }
 
 export default {
