@@ -12,6 +12,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       FROM employees e
       LEFT JOIN employee_payroll_transactions t ON t.employee_id = e.id
         AND t.period = ?
+      WHERE e.is_active = 1
       GROUP BY e.id
       ORDER BY e.is_active DESC, e.name COLLATE NOCASE
     `).bind(month).all()
