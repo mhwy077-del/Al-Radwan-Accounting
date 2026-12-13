@@ -10,7 +10,7 @@ export const onRequestGet:PagesFunction<Env>=async({request,env})=>{
         COALESCE((SELECT SUM(paid_fils) FROM purchases WHERE supplier_id=p.id AND status='posted'),0) AS paid_on_invoices,
         COALESCE((SELECT SUM(amount_fils) FROM supplier_payments WHERE supplier_id=p.id),0) AS extra_payments
         FROM parties p WHERE p.type IN ('supplier','both') ORDER BY p.name COLLATE NOCASE`).all()
-      return json({ok:true,suppliers:(rows.results as Record<string,unknown>[]).map(x=>({id:String(x.id),name:String(x.name),phone:x.phone||'',address:x.address||'',notes:x.notes||'',purchased:Number(x.purchased)/1000,paid:Number(x.paid_on_invoices)/1000,payments:Number(x.extra_payments)/1000,balance:(Number(x.opening_balance_fils)+Number(x.purchased)-Number(x.paid_on_invoices)-Number(x.extra_payments))/1000}))})
+      return json({ok:true,suppliers:(rows.results as Record<string,unknown>[]).map(x=>({id:String(x.id),name:String(x.name),phone:x.phone||'',address:x.address||'',notes:x.notes||'',purchased:Number(x.purchased)/1000,paid:Number(x.paid_on_invoices)/1000,payments:Number(x.extra_payments)/1000,openingBalance:Number(x.opening_balance_fils||0)/1000,balance:(Number(x.opening_balance_fils)+Number(x.purchased)-Number(x.paid_on_invoices)-Number(x.extra_payments))/1000}))})
     }
     const supplier=await env.DB.prepare("SELECT id,name,phone,address,opening_balance_fils,created_at FROM parties WHERE id=? AND type IN ('supplier','both')").bind(supplierId).first<Record<string,unknown>>()
     if(!supplier)return json({ok:false,error:'المورد غير موجود'},404)
