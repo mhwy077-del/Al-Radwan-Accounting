@@ -26,7 +26,7 @@ const navigation: { label: Section; icon: typeof LayoutDashboard; group: string 
   { label: 'الإعدادات', icon: Settings, group: 'النظام' },
 ]
 
-const money = (n: number) => new Intl.NumberFormat('ar-JO', { style: 'currency', currency: 'JOD', maximumFractionDigits: 2 }).format(n)
+const money = (n: number) => new Intl.NumberFormat('ar-JO', { style: 'currency', currency: 'JOD', maximumFractionDigits: 3 }).format(n)
 
 function App() {
   const [active, setActive] = useState<Section>('الرئيسية')
