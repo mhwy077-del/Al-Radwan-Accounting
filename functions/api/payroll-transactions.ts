@@ -66,7 +66,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     `).bind(employeeId, period).first() as { withdrawals: number; paid: number }
     const salary = await env.DB.prepare('SELECT monthly_salary_fils FROM employees WHERE id = ?').bind(employeeId).first() as { monthly_salary_fils: number }
     const remainingAfter = Math.max(0, Number(salary.monthly_salary_fils) - Number(totals?.withdrawals || 0) - Number(totals?.paid || 0))
-    return json({ ok: true, transaction: { id, employeeId, period, type, amount: amountFils / 1000, paymentMethod, notes, createdAt: new Date().toISOString() }, remaining: (remaining - amountFils) / 1000 }, 201)
+    return json({ ok: true, transaction: { id, employeeId, period, type, amount: amountFils / 1000, paymentMethod, notes, createdAt: new Date().toISOString() }, remaining: remainingAfter / 1000 }, 201)
   } catch {
     return json({ ok: false, error: 'تعذر تسجيل حركة الموظف في قاعدة البيانات' }, 500)
   }
