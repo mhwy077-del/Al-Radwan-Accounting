@@ -42,10 +42,12 @@ export const onRequestPut:PagesFunction<Env>=async({request,env})=>{
   if(!id)return json({ok:false,error:'معرّف الحساب غير موجود'},400)
   const value=await validate(body)
   if('error'in value)return json({ok:false,error:value.error},400)
+  const totalCost=Number(body.totalCost??0),totalCostFils=Math.round(totalCost*1000)
+  if(!Number.isFinite(totalCost)||totalCost<0||totalCost>1000000000||!Number.isSafeInteger(totalCostFils))return json({ok:false,error:'أدخل تكلفة إجمالية صحيحة'},400)
   try{
-    const result=await env.DB.prepare('UPDATE parties SET type=?,name=?,phone=?,notes=? WHERE id=?')
-       .bind(value.type,value.name,value.phone,value.notes,id).run()
+    const result=await env.DB.prepare('UPDATE parties SET type=?,name=?,phone=?,notes=?,opening_balance_fils=? WHERE id=?')
+       .bind(value.type,value.name,value.phone,value.notes,totalCostFils,id).run()
     if(!(result.meta?.changes))return json({ok:false,error:'الحساب غير موجود'},404)
-    return json({ok:true,party:{id,...value}})
+    return json({ok:true,party:{id,...value,openingBalance:totalCostFils/1000}})
   }catch{return json({ok:false,error:'تعذر تعديل الحساب'},500)}
 }
