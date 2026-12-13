@@ -5,11 +5,17 @@ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache
 const methods=['cash','bank','card']
 export const onRequestGet:PagesFunction<Env>=async({env})=>{
   try{
-    const result=await env.DB.prepare(`SELECT p.id,p.invoice_no,p.supplier_id,p.subtotal_fils,p.discount_fils,p.total_fils,p.paid_fils,p.payment_method,p.status,p.notes,p.created_at,pt.name AS supplier_name FROM purchases p LEFT JOIN parties pt ON pt.id=p.supplier_id WHERE p.status='posted' ORDER BY p.created_at ASC,p.id ASC`).all()
+    const result=await env.DB.prepare(`SELECT p.id,p.invoice_no,p.supplier_id,p.subtotal_fils,p.discount_fils,p.total_fils,p.paid_fils,p.payment_method,p.status,p.notes,p.created_at,pt.name AS supplier_name,pt.opening_balance_fils AS supplier_opening_balance_fils FROM purchases p LEFT JOIN parties pt ON pt.id=p.supplier_id WHERE p.status='posted' ORDER BY p.created_at ASC,p.id ASC`).all()
     const paymentRows=await env.DB.prepare("SELECT supplier_id,COALESCE(SUM(amount_fils),0) AS amount_fils FROM supplier_payments GROUP BY supplier_id").all<{supplier_id:string;amount_fils:number}>()
     const paymentPools=new Map<string,number>((paymentRows.results||[]).map(row=>[String(row.supplier_id),Number(row.amount_fils||0)] as [string,number]))
     const allocations=new Map<string,number>()
     const allRows=result.results as Record<string,unknown>[]
+    const openingBalances=new Map<string,number>()
+    for(const row of allRows){
+      const supplierId=String(row.supplier_id||'')
+      if(supplierId&&!openingBalances.has(supplierId))openingBalances.set(supplierId,Number(row.supplier_opening_balance_fils||0))
+    }
+    for(const [supplierId,openingBalance] of openingBalances)paymentPools.set(supplierId,Math.max(0,(paymentPools.get(supplierId)||0)-openingBalance))
     for(const row of allRows){
       const supplierId=String(row.supplier_id||'')
       const available=paymentPools.get(supplierId)||0
