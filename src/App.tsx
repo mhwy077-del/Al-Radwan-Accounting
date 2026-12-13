@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   LayoutDashboard, ShoppingCart, Package, Wallet, TrendingUp, TrendingDown,
   Users, Truck, ClipboardList, FileText, Settings, Search, Bell, Plus,
@@ -32,16 +32,28 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [showQuick, setShowQuick] = useState(false)
-  const [items, setItems] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('radwan-items') || '[]') as {code:string;name:string;unit:string;price:number}[] }
-    catch { return [] as {code:string;name:string;unit:string;price:number}[] }
-  })
+  const [items, setItems] = useState<{id:string;code:string;name:string;unit:string;price:number}[]>([])
+  const [itemsLoading, setItemsLoading] = useState(true)
   const [newItem, setNewItem] = useState({ code: '', name: '', unit: 'كيلو', price: '' })
   const [notice, setNotice] = useState('')
 
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/products')
+      .then(async response => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'تعذر تحميل الأصناف')
+        return data.products as {id:string;code:string;name:string;unit:string;price:number}[]
+      })
+      .then(products => { if (!cancelled) setItems(products) })
+      .catch(() => { if (!cancelled) setNotice('تعذر الاتصال بقاعدة البيانات. تأكد من ربط D1 ونشر الموقع.') })
+      .finally(() => { if (!cancelled) setItemsLoading(false) })
+    return () => { cancelled = true }
+  }, [])
+
   const filteredItems = useMemo(() => items.filter(i => (i.name + i.code).toLowerCase().includes(search.toLowerCase())), [items, search])
 
-  function saveItem(e: React.FormEvent) {
+  async function saveItem(e: React.FormEvent) {
     e.preventDefault()
     if (!newItem.code.trim() || !newItem.name.trim() || !newItem.price || Number(newItem.price) < 0) {
       setNotice('يرجى إدخال كود الصنف واسمه وسعر صحيح')
@@ -51,18 +63,23 @@ function App() {
       setNotice('كود الصنف مستخدم مسبقاً')
       return
     }
-    const updated = [...items, { ...newItem, code: newItem.code.trim(), name: newItem.name.trim(), price: Number(newItem.price) }]
-    setItems(updated)
-    localStorage.setItem('radwan-items', JSON.stringify(updated))
-    setNewItem({ code: '', name: '', unit: 'كيلو', price: '' })
-    setNotice('تمت إضافة الصنف إلى قائمة العرض على هذا الجهاز')
+    try {
+      const response = await fetch('/api/products', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...newItem, code: newItem.code.trim(), name: newItem.name.trim(), price: Number(newItem.price) }) })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'تعذر حفظ الصنف')
+      setItems(current => [...current, data.product])
+      setNewItem({ code: '', name: '', unit: 'كيلو', price: '' })
+      setNotice('تم حفظ الصنف في قاعدة البيانات المشتركة')
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'تعذر حفظ الصنف')
+    }
   }
 
   const stats = [
     { title: 'مبيعات اليوم', value: '٠٫٠٠ د.أ', note: 'لا توجد فواتير مسجلة', icon: ShoppingCart, tone: 'blue' },
     { title: 'المصروفات', value: '٠٫٠٠ د.أ', note: 'إجمالي المصروفات اليوم', icon: Wallet, tone: 'orange' },
     { title: 'صافي الربح', value: '—', note: 'يظهر بعد تسجيل العمليات', icon: TrendingUp, tone: 'green' },
-    { title: 'أصناف مسجلة', value: String(items.length), note: 'أصناف محفوظة محلياً للعرض الأولي', icon: Package, tone: 'violet' },
+    { title: 'أصناف مسجلة', value: String(items.length), note: 'أصناف محفوظة في قاعدة البيانات', icon: Package, tone: 'violet' },
   ]
 
   const groups = ['عام', 'العمليات', 'المالية', 'التقارير', 'النظام']
@@ -105,7 +122,7 @@ function App() {
             <section className="stats-grid">{stats.map((s) => { const Icon = s.icon; return <article className="stat-card" key={s.title}><div className="stat-top"><span>{s.title}</span><div className={`stat-icon ${s.tone}`}><Icon size={19}/></div></div><strong>{s.value}</strong><small>{s.note}</small></article> })}</section>
             <section className="dashboard-grid"><article className="panel chart-panel"><div className="panel-head"><div><h2>ملخص المبيعات</h2><p>نظرة عامة على أداء المبيعات</p></div><button className="period-btn">هذا الأسبوع <ChevronDown size={15}/></button></div><div className="empty-chart"><div className="chart-illustration"><ChartNoAxesCombined size={35}/></div><b>بانتظار أول عملية بيع</b><span>عند تسجيل الفواتير ستظهر حركة المبيعات هنا.</span></div></article><article className="panel"><div className="panel-head"><div><h2>الوصول السريع</h2><p>أهم أقسام النظام</p></div></div><div className="shortcut-list"><button onClick={() => setActive('نقطة البيع')}><span className="shortcut-icon blue"><ShoppingCart/></span><span><b>نقطة البيع</b><small>إنشاء فاتورة جديدة</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('الأصناف')}><span className="shortcut-icon violet"><Barcode/></span><span><b>إدارة الأصناف</b><small>الأكواد والأسعار والوحدات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('المخزون')}><span className="shortcut-icon green"><Boxes/></span><span><b>حركة المخزون</b><small>الكميات والجرد والتنبيهات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('التقارير')}><span className="shortcut-icon orange"><Calculator/></span><span><b>التقارير المالية</b><small>مراجعة الأداء والحسابات</small></span><ArrowUpLeft size={16}/></button></div></article></section>
             <section className="panel activity-panel"><div className="panel-head"><div><h2>آخر العمليات</h2><p>أحدث الحركات المسجلة في النظام</p></div><button className="text-btn" onClick={() => setActive('المبيعات')}>عرض الكل <ArrowUpLeft size={15}/></button></div><div className="empty-activity"><Receipt size={23}/><span>لا توجد عمليات مسجلة حتى الآن</span></div></section>
-          </> : active === 'الأصناف' ? <section className="panel items-panel"><div className="panel-head"><div><h2>إدارة الأصناف</h2><p>تعريف المنتجات وأكوادها وأسعار وحدات البيع</p></div><span className="count-pill">{items.length} صنف</span></div><form className="item-form" onSubmit={saveItem}><label>كود الصنف<input value={newItem.code} onChange={e => setNewItem({...newItem,code:e.target.value})} placeholder="مثال: SW-001"/></label><label>اسم الصنف<input value={newItem.name} onChange={e => setNewItem({...newItem,name:e.target.value})} placeholder="مثال: بقلاوة بالفستق"/></label><label>وحدة البيع<select value={newItem.unit} onChange={e => setNewItem({...newItem,unit:e.target.value})}><option>كيلو</option><option>نصف كيلو</option><option>ربع كيلو</option><option>100 غرام</option><option>حبة</option><option>علبة</option><option>صينية</option></select></label><label>سعر البيع (د.أ)<input type="number" min="0" step="0.001" value={newItem.price} onChange={e => setNewItem({...newItem,price:e.target.value})} placeholder="0.000"/></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> حفظ الصنف</button></form>{notice && <p className="notice">{notice}</p>}<div className="table-wrap"><table><thead><tr><th>كود الصنف</th><th>اسم الصنف</th><th>وحدة البيع</th><th>سعر البيع</th></tr></thead><tbody>{filteredItems.map(i => <tr key={i.code}><td><code>{i.code}</code></td><td><b>{i.name}</b></td><td>{i.unit}</td><td>{money(i.price)}</td></tr>)}</tbody></table>{filteredItems.length === 0 && <div className="table-empty">لا توجد أصناف بعد. أضف أول صنف من النموذج أعلاه.</div>}</div></section> : <section className="panel coming-panel"><div className="coming-icon"><ClipboardList size={30}/></div><h2>{active}</h2><p>تم تجهيز القسم ضمن هيكل النظام. سيتم بناء وظائفه وربطها بقاعدة البيانات في مراحل التطوير التالية.</p><span className="coming-tag">قيد التطوير</span></section>}
+          </> : active === 'الأصناف' ? <section className="panel items-panel"><div className="panel-head"><div><h2>إدارة الأصناف</h2><p>تعريف المنتجات وأكوادها وأسعار وحدات البيع</p></div><span className="count-pill">{items.length} صنف</span></div><form className="item-form" onSubmit={saveItem}><label>كود الصنف<input value={newItem.code} onChange={e => setNewItem({...newItem,code:e.target.value})} placeholder="مثال: SW-001"/></label><label>اسم الصنف<input value={newItem.name} onChange={e => setNewItem({...newItem,name:e.target.value})} placeholder="مثال: بقلاوة بالفستق"/></label><label>وحدة البيع<select value={newItem.unit} onChange={e => setNewItem({...newItem,unit:e.target.value})}><option>كيلو</option><option>نصف كيلو</option><option>ربع كيلو</option><option>100 غرام</option><option>حبة</option><option>علبة</option><option>صينية</option></select></label><label>سعر البيع (د.أ)<input type="number" min="0" step="0.001" value={newItem.price} onChange={e => setNewItem({...newItem,price:e.target.value})} placeholder="0.000"/></label><button className="primary-btn form-submit" type="submit"><Plus size={17}/> حفظ الصنف</button></form>{notice && <p className="notice">{notice}</p>}<div className="table-wrap"><table><thead><tr><th>كود الصنف</th><th>اسم الصنف</th><th>وحدة البيع</th><th>سعر البيع</th></tr></thead><tbody>{filteredItems.map(i => <tr key={i.code}><td><code>{i.code}</code></td><td><b>{i.name}</b></td><td>{i.unit}</td><td>{money(i.price)}</td></tr>)}</tbody></table>{filteredItems.length === 0 && <div className="table-empty">{itemsLoading ? 'جارٍ تحميل الأصناف...' : 'لا توجد أصناف بعد. أضف أول صنف من النموذج أعلاه.'}</div>}</div></section> : <section className="panel coming-panel"><div className="coming-icon"><ClipboardList size={30}/></div><h2>{active}</h2><p>تم تجهيز القسم ضمن هيكل النظام. سيتم بناء وظائفه وربطها بقاعدة البيانات في مراحل التطوير التالية.</p><span className="coming-tag">قيد التطوير</span></section>}
           <footer>© {new Date().getFullYear()} حلويات الرضوان الشامية <span>•</span> نسخة التطوير الأولية</footer>
         </div>
       </main>
