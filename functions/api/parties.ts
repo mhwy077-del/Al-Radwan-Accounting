@@ -43,7 +43,7 @@ export const onRequestPut:PagesFunction<Env>=async({request,env})=>{
   try{
     const result=await env.DB.prepare('UPDATE parties SET type=?,name=?,phone=?,address=?,notes=? WHERE id=?')
       .bind(value.type,value.name,value.phone,value.address,value.notes,id).run()
-    if(!result.meta.changes)return json({ok:false,error:'الحساب غير موجود'},404)
+    if(!(result.meta?.changes))return json({ok:false,error:'الحساب غير موجود'},404)
     return json({ok:true,party:{id,...value}})
   }catch{return json({ok:false,error:'تعذر تعديل الحساب'},500)}
 }
