@@ -5,7 +5,7 @@ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache
 const methods=['cash','bank','card']
 export const onRequestGet:PagesFunction<Env>=async({env})=>{
   try{
-    const result=await env.DB.prepare(`SELECT p.id,p.invoice_no,p.subtotal_fils,p.discount_fils,p.total_fils,p.paid_fils,p.payment_method,p.status,p.notes,p.created_at,pt.name AS supplier_name FROM purchases p LEFT JOIN parties pt ON pt.id=p.supplier_id ORDER BY p.created_at DESC LIMIT 200`).all()
+    const result=await env.DB.prepare(`SELECT p.id,p.invoice_no,p.subtotal_fils,p.discount_fils,p.total_fils,p.paid_fils,p.payment_method,p.status,p.notes,p.created_at,pt.name AS supplier_name FROM purchases p LEFT JOIN parties pt ON pt.id=p.supplier_id WHERE p.status='posted' ORDER BY p.created_at DESC LIMIT 200`).all()
     const purchases=[]
     for(const raw of result.results as Record<string,unknown>[]){
       const [oldItems,materialItems]=await Promise.all([
