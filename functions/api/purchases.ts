@@ -72,7 +72,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       statements.push(env.DB.prepare("INSERT INTO parties (id,type,name) VALUES (?,'supplier',?)").bind(supplierId,supplierName))
     statements.push(env.DB.prepare(
       'INSERT INTO purchases (id,invoice_no,supplier_id,subtotal_fils,discount_fils,total_fils,paid_fils,payment_method,status,notes) VALUES (?,?,?,?,0,?,?,?,\'posted\',?)'
-    ).bind(id,invoiceNo,supplierId,subtotal,paidFils,paymentMethod,typeof body.notes==='string'?body.notes.slice(0,500):null))
+    ).bind(id,invoiceNo,supplierId,subtotal,subtotal,paidFils,paymentMethod,typeof body.notes==='string'?body.notes.slice(0,500):null))
     for(const line of lines){
       statements.push(env.DB.prepare('INSERT INTO purchase_items (id,purchase_id,product_id,product_name,quantity_milli_units,unit_cost_fils,line_total_fils) VALUES (?,?,?,?,?,?,?)')
         .bind(crypto.randomUUID(),id,line.productId,line.name,line.quantity,line.unitCost,line.lineTotal))
