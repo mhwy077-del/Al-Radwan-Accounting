@@ -402,6 +402,9 @@ function App() {
         const ledgerResponse=await fetch('/api/supplier-ledger?supplierId='+encodeURIComponent(supplierLedgerId))
         const ledger=await ledgerResponse.json()
         if(ledgerResponse.ok){setSupplierTransactions(ledger.transactions);setSupplierBalance(ledger.balance)}
+        const purchasesResponse=await fetch('/api/purchases')
+        const purchasesData=await purchasesResponse.json()
+        if(purchasesResponse.ok)setPurchases(purchasesData.purchases)
       }
       if (kind==='supplier') {
         setParties(rows=>rows.filter(x=>x.id!==id))
@@ -458,7 +461,10 @@ function App() {
       const ledger=await refresh.json()
       if(!refresh.ok)throw new Error(ledger.error||'تم تسجيل الدفعة لكن تعذر تحديث الكشف')
       setSupplierTransactions(ledger.transactions);setSupplierBalance(ledger.balance)
-      setNotice('تم تسجيل دفعة المورد وتحديث الرصيد')
+      const purchasesResponse=await fetch('/api/purchases')
+      const purchasesData=await purchasesResponse.json()
+      if(purchasesResponse.ok)setPurchases(purchasesData.purchases)
+      setNotice('تم تسجيل دفعة المورد وتحديث الفواتير؛ الفاتورة تبقى محفوظة حتى بعد السداد الكامل')
     }catch(error){setNotice(error instanceof Error?error.message:'تعذر تسجيل الدفعة')}
     finally{setSupplierPaymentSaving(false)}
   }
