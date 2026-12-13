@@ -14,13 +14,13 @@ interface Env {
 type Handler = (context: { request: Request; env: Env }) => Response | Promise<Response>
 
 const routes: Record<string, { GET?: Handler; POST?: Handler }> = {
-  '/api/health': { GET: getHealth as Handler },
-  '/api/products': { GET: getProducts as Handler, POST: createProduct as Handler },
-  '/api/sales': { GET: getSales as Handler, POST: createSale as Handler },
-  '/api/income': { GET: getIncome as Handler, POST: createIncome as Handler },
-  '/api/expenses': { GET: getExpenses as Handler, POST: createExpense as Handler },
-  '/api/employees': { GET: getEmployees as Handler, POST: createEmployee as Handler },
-  '/api/payroll-transactions': { GET: getPayrollTransactions as Handler, POST: createPayrollTransaction as Handler },
+  '/api/health': { GET: getHealth as unknown as Handler },
+  '/api/products': { GET: getProducts as unknown as Handler, POST: createProduct as unknown as Handler },
+  '/api/sales': { GET: getSales as unknown as Handler, POST: createSale as unknown as Handler },
+  '/api/income': { GET: getIncome as unknown as Handler, POST: createIncome as unknown as Handler },
+  '/api/expenses': { GET: getExpenses as unknown as Handler, POST: createExpense as unknown as Handler },
+  '/api/employees': { GET: getEmployees as unknown as Handler, POST: createEmployee as unknown as Handler },
+  '/api/payroll-transactions': { GET: getPayrollTransactions as unknown as Handler, POST: createPayrollTransaction as unknown as Handler },
 }
 
 export default {
