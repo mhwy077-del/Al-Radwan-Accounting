@@ -2,6 +2,9 @@ name = "al-radwan-accounting"
 main = "./worker.ts"
 compatibility_date = "2026-12-13"
 
+# Required Worker Preview configuration; production bindings remain separate.
+previews = {}
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"
@@ -12,6 +15,3 @@ binding = "DB"
 database_name = "al-radwan-accounting"
 database_id = "07948efa-4bd8-466d-9cc6-ffc5272307e8"
 migrations_dir = "migrations"
-
-# Preview settings are intentionally isolated from production.
-previews = {}
