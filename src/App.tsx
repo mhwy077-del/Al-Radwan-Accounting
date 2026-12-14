@@ -513,6 +513,27 @@ function App() {
     }
   }
 
+  function printCurrentView() {
+    const source = document.querySelector('.content')
+    if (!source) { setNotice('تعذر تجهيز الصفحة للطباعة'); return }
+    const printWindow = window.open('', '_blank', 'width=1100,height=800')
+    if (!printWindow) { setNotice('يرجى السماح بالنوافذ المنبثقة لاستخدام الطباعة'); return }
+    const printable = source.cloneNode(true) as HTMLElement
+    printable.querySelectorAll('form,button,input,select,.quick-actions,.mobile-scrim').forEach(element => element.remove())
+    const title = document.createElement('h1')
+    title.textContent = 'حلويات الرضوان الشامية'
+    title.className = 'print-brand'
+    const subtitle = document.createElement('p')
+    subtitle.textContent = 'تقرير: ' + active + ' — تاريخ الطباعة: ' + new Date().toLocaleString('ar-JO', { timeZone: 'Asia/Amman' })
+    subtitle.className = 'print-subtitle'
+    printable.prepend(subtitle)
+    printable.prepend(title)
+    printWindow.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طباعة — ${active}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"><style>
+      *{box-sizing:border-box}body{font-family:Cairo,Arial,sans-serif;color:#18263d;padding:24px;direction:rtl}.print-brand{text-align:center;font-size:23px;margin:0 0 4px}.print-subtitle{text-align:center;color:#64748b;font-size:12px;margin:0 0 24px}.content{max-width:none!important;padding:0!important}.panel,.stat-card{box-shadow:none!important;border:1px solid #dbe3ed!important;break-inside:avoid}.panel{margin:12px 0!important}.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.table-wrap{overflow:visible!important}table{width:100%;border-collapse:collapse;white-space:normal!important}th,td{border:1px solid #dbe3ed;padding:8px;text-align:right;font-size:10px}th{background:#f1f5f9!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.status-tag,.count-pill{print-color-adjust:exact;-webkit-print-color-adjust:exact}.print-brand,.print-subtitle{display:block}@page{size:A4 landscape;margin:12mm}@media print{body{padding:0}.panel,.stat-card{break-inside:avoid}.table-wrap{break-inside:auto}tr{break-inside:avoid}}
+    </style></head><body>${printable.outerHTML}<script>window.onload=()=>window.print()<\\/script></body></html>`)
+    printWindow.document.close()
+  }
+
   const stats = [
     { title: 'مبيعات اليوم', value: '٠٫٠٠ د.أ', note: 'لا توجد فواتير مسجلة', icon: ShoppingCart, tone: 'blue' },
     { title: 'المصروفات', value: '٠٫٠٠ د.أ', note: 'إجمالي المصروفات اليوم', icon: Wallet, tone: 'orange' },
@@ -549,7 +570,7 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-start"><button className="icon-btn menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="فتح القائمة"><Menu/></button><div className="breadcrumb">النظام الإداري <span>/</span> <b>{active}</b></div></div>
-          <div className="topbar-actions"><label className="search-box"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن صنف أو كود..." /></label><button className="icon-btn notification" aria-label="الإشعارات"><Bell size={19}/><i/></button><div className="today"><CalendarDays size={16}/><span>اليوم</span></div></div>
+          <div className="topbar-actions"><button className="icon-btn print-current" type="button" onClick={printCurrentView} aria-label="طباعة القسم الحالي" title="طباعة / حفظ PDF"><Printer size={18}/></button><label className="search-box"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن صنف أو كود..." /></label><button className="icon-btn notification" aria-label="الإشعارات"><Bell size={19}/><i/></button><div className="today"><CalendarDays size={16}/><span>اليوم</span></div></div>
         </header>
 
         <div className="content">
