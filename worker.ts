@@ -11,6 +11,7 @@ import { onRequestGet as getInventory, onRequestPost as saveInventoryCount } fro
 import { onRequestGet as getParties, onRequestPost as createParty, onRequestPut as updateParty } from './functions/api/parties'
 import { onRequestGet as getSupplierLedger, onRequestPost as createSupplierPayment } from './functions/api/supplier-ledger'
 import { onRequestPost as deleteRecord } from './functions/api/delete-record'
+import { onRequestGet as getSettings, onRequestPut as updateSettings } from './functions/api/settings'
 
 interface Env {
   DB: D1Database
@@ -33,6 +34,7 @@ const routes: Record<string, { GET?: Handler; POST?: Handler; PUT?: Handler }> =
   '/api/parties': { GET: getParties as unknown as Handler, POST: createParty as unknown as Handler, PUT: updateParty as unknown as Handler },
   '/api/supplier-ledger': { GET: getSupplierLedger as unknown as Handler, POST: createSupplierPayment as unknown as Handler },
   '/api/delete-record': { POST: deleteRecord as unknown as Handler },
+  '/api/settings': { GET: getSettings as unknown as Handler, PUT: updateSettings as unknown as Handler },
 }
 
 export default {
