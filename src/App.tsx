@@ -475,6 +475,24 @@ function App() {
     income: reportIncome.reduce((sum, row) => sum + row.amount, 0),
   }
 
+  const today = jordanToday()
+  const todayInvoices = sales.filter(row => row.createdAt.slice(0,10) === today)
+  const todayBranchRecords = branchSales.filter(row => row.date === today)
+  const todayExpenseRows = expenses.filter(row => row.createdAt.slice(0,10) === today)
+  const dashboardStats = [
+    { title: 'فواتير البيع اليوم', value: money(todayInvoices.reduce((sum,row)=>sum+row.total,0)), note: todayInvoices.length + ' فاتورة مسجلة', icon: ShoppingCart, tone: 'blue' },
+    { title: 'مبيعات الفروع اليوم', value: money(todayBranchRecords.reduce((sum,row)=>sum+row.total,0)), note: todayBranchRecords.length + ' سجل فرع', icon: TrendingUp, tone: 'green' },
+    { title: 'مصروفات اليوم', value: money(todayExpenseRows.reduce((sum,row)=>sum+row.amount,0)), note: todayExpenseRows.length + ' حركة مصروف', icon: Wallet, tone: 'orange' },
+    { title: 'ذمم فواتير البيع', value: money(sales.reduce((sum,row)=>sum+row.due,0)), note: 'المبالغ المتبقية على الفواتير', icon: Receipt, tone: 'violet' },
+  ]
+  const recentActivity = [
+    ...sales.map(row=>({id:'s-'+row.id,type:'فاتورة بيع',label:row.invoiceNo,amount:row.total,date:row.createdAt})),
+    ...purchases.map(row=>({id:'p-'+row.id,type:'فاتورة شراء',label:row.invoiceNo+' — '+(row.supplierName||'بدون مورد'),amount:row.total,date:row.createdAt})),
+    ...expenses.map(row=>({id:'e-'+row.id,type:'مصروف',label:row.description,amount:row.amount,date:row.createdAt})),
+    ...incomeEntries.map(row=>({id:'i-'+row.id,type:'إيراد آخر',label:row.description,amount:row.amount,date:row.createdAt})),
+  ].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8)
+
+
   useEffect(() => {
     if (!supplierLedgerId) { setSupplierTransactions([]); setSupplierBalance(0); return }
     let cancelled = false
@@ -552,12 +570,7 @@ function App() {
     printWindow.document.close()
   }
 
-  const stats = [
-    { title: 'مبيعات اليوم', value: '٠٫٠٠ د.أ', note: 'لا توجد فواتير مسجلة', icon: ShoppingCart, tone: 'blue' },
-    { title: 'المصروفات', value: '٠٫٠٠ د.أ', note: 'إجمالي المصروفات اليوم', icon: Wallet, tone: 'orange' },
-    { title: 'صافي الربح', value: '—', note: 'يظهر بعد تسجيل العمليات', icon: TrendingUp, tone: 'green' },
-    { title: 'أصناف مسجلة', value: String(items.length), note: 'أصناف محفوظة في قاعدة البيانات', icon: Package, tone: 'violet' },
-  ]
+  const stats = dashboardStats
 
   const groups = ['عام', 'العمليات', 'المالية', 'التقارير', 'النظام']
 
@@ -598,7 +611,7 @@ function App() {
           {active === 'الرئيسية' ? <>
             <section className="stats-grid">{stats.map((s) => { const Icon = s.icon; return <article className="stat-card" key={s.title}><div className="stat-top"><span>{s.title}</span><div className={`stat-icon ${s.tone}`}><Icon size={19}/></div></div><strong>{s.value}</strong><small>{s.note}</small></article> })}</section>
             <section className="dashboard-grid"><article className="panel chart-panel"><div className="panel-head"><div><h2>ملخص المبيعات</h2><p>نظرة عامة على أداء المبيعات</p></div><button className="period-btn">هذا الأسبوع <ChevronDown size={15}/></button></div><div className="empty-chart"><div className="chart-illustration"><ChartNoAxesCombined size={35}/></div><b>بانتظار أول عملية بيع</b><span>عند تسجيل الفواتير ستظهر حركة المبيعات هنا.</span></div></article><article className="panel"><div className="panel-head"><div><h2>الوصول السريع</h2><p>أهم أقسام النظام</p></div></div><div className="shortcut-list"><button onClick={() => setActive('نقطة البيع')}><span className="shortcut-icon blue"><ShoppingCart/></span><span><b>نقطة البيع</b><small>إنشاء فاتورة جديدة</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('الأصناف')}><span className="shortcut-icon violet"><Barcode/></span><span><b>إدارة الأصناف</b><small>الأكواد والأسعار والوحدات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('المخزون')}><span className="shortcut-icon green"><Boxes/></span><span><b>حركة المخزون</b><small>الكميات والجرد والتنبيهات</small></span><ArrowUpLeft size={16}/></button><button onClick={() => setActive('التقارير')}><span className="shortcut-icon orange"><Calculator/></span><span><b>التقارير المالية</b><small>مراجعة الأداء والحسابات</small></span><ArrowUpLeft size={16}/></button></div></article></section>
-            <section className="panel activity-panel"><div className="panel-head"><div><h2>آخر العمليات</h2><p>أحدث الحركات المسجلة في النظام</p></div><button className="text-btn" onClick={() => setActive('المبيعات')}>عرض الكل <ArrowUpLeft size={15}/></button></div><div className="empty-activity"><Receipt size={23}/><span>لا توجد عمليات مسجلة حتى الآن</span></div></section>
+            <section className="panel activity-panel"><div className="panel-head"><div><h2>آخر العمليات</h2><p>أحدث الحركات المسجلة في النظام</p></div><button className="text-btn" onClick={() => setActive('التقارير')}>عرض التقارير <ArrowUpLeft size={15}/></button></div><div className="table-wrap"><table><thead><tr><th>النوع</th><th>البيان</th><th>التاريخ</th><th>المبلغ</th></tr></thead><tbody>{recentActivity.map(row=><tr key={row.id}><td>{row.type}</td><td><b>{row.label}</b></td><td>{new Date(row.date).toLocaleDateString('en-GB')}</td><td>{money(row.amount)}</td></tr>)}</tbody></table>{recentActivity.length===0&&<div className="empty-activity"><Receipt size={23}/><span>لا توجد عمليات مسجلة حتى الآن</span></div>}</div></section>
           </>  : active === 'نقطة البيع' ? <section className="items-panel">
             <div className="panel-head" style={{marginBottom:16}}>
               <div><h2>تسجيل المبيعات اليومية</h2><p>اختر التاريخ وسجّل إجمالي مبيعات كل فرع حسب طريقة الدفع، دون أصناف أو كميات.</p></div>
