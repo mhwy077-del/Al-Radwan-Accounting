@@ -8,3 +8,7 @@
 .status-paid{background:#e8f7ef;color:#187747;border-color:#bce6ce}
 .status-partial{background:#fff5df;color:#9a6500;border-color:#f1d99b}
 .status-unpaid{background:#fff0ef;color:#b33b35;border-color:#f0c2bf}
+
+/* Print controls and clean A4 report output */
+.print-current{border:1px solid #e5ebf3;border-radius:8px;background:#fff}
+@media(max-width:760px){.print-current{padding:6px}}

@@ -1,0 +1,10 @@
+{
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "al-radwan-accounting-preview",
+      "database_id": "27ab35a4-6aa8-44e6-ae24-55de83c5fd45",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

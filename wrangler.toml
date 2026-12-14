@@ -12,3 +12,10 @@ binding = "DB"
 database_name = "al-radwan-accounting"
 database_id = "07948efa-4bd8-466d-9cc6-ffc5272307e8"
 migrations_dir = "migrations"
+
+# Isolated D1 database for Worker Previews; production DB remains untouched.
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "al-radwan-accounting-preview"
+database_id = "27ab35a4-6aa8-44e6-ae24-55de83c5fd45"
+migrations_dir = "migrations"
