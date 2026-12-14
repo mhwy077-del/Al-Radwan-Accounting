@@ -100,6 +100,8 @@ function App() {
   const [supplierLedgerLoading, setSupplierLedgerLoading] = useState(false)
   const [supplierPayment, setSupplierPayment] = useState({amount:'',date:jordanToday(),paymentMethod:'cash',notes:''})
   const [supplierPaymentSaving, setSupplierPaymentSaving] = useState(false)
+  const [reportFrom, setReportFrom] = useState(jordanToday().slice(0, 8) + '01')
+  const [reportTo, setReportTo] = useState(jordanToday())
 
 
   useEffect(() => {
@@ -457,6 +459,22 @@ function App() {
 
   const visibleParties = parties.filter(p => (p.name+' '+p.phone+' '+p.address).toLowerCase().includes(search.toLowerCase()))
 
+  const inReportRange = (value: string) => value.slice(0, 10) >= reportFrom && value.slice(0, 10) <= reportTo
+  const reportSales = sales.filter(row => inReportRange(row.createdAt))
+  const reportBranchSales = branchSales.filter(row => inReportRange(row.date))
+  const reportPurchases = purchases.filter(row => inReportRange(row.createdAt))
+  const reportExpenses = expenses.filter(row => inReportRange(row.createdAt))
+  const reportIncome = incomeEntries.filter(row => inReportRange(row.createdAt))
+  const reportTotals = {
+    invoices: reportSales.reduce((sum, row) => sum + row.total, 0),
+    branch: reportBranchSales.reduce((sum, row) => sum + row.total, 0),
+    collected: reportSales.reduce((sum, row) => sum + row.paid, 0),
+    due: reportSales.reduce((sum, row) => sum + row.due, 0),
+    purchases: reportPurchases.reduce((sum, row) => sum + row.total, 0),
+    expenses: reportExpenses.reduce((sum, row) => sum + row.amount, 0),
+    income: reportIncome.reduce((sum, row) => sum + row.amount, 0),
+  }
+
   useEffect(() => {
     if (!supplierLedgerId) { setSupplierTransactions([]); setSupplierBalance(0); return }
     let cancelled = false
@@ -666,6 +684,29 @@ function App() {
             </form>}
             {notice && <p className="notice">{notice}</p>}
             <div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>عليه</th><th>له / مدفوع</th><th>الرصيد بعد الحركة</th><th>إجراء</th></tr></thead><tbody>{supplierTransactions.map(t=><tr key={t.id}><td>{new Date(t.date).toLocaleDateString('en-GB')}</td><td>{t.description}</td><td>{t.debit?money(t.debit):'—'}</td><td>{t.credit?money(t.credit):'—'}</td><td><b>{money(t.balance)}</b></td><td>{t.type==='payment'&&t.paymentMethod?<button className="text-btn" type="button" onClick={()=>deleteRecord('supplier-payment',t.id)}><Trash2 size={15}/> مسح الدفعة</button>:null}</td></tr>)}</tbody></table>{supplierLedgerLoading?<div className="table-empty">جارٍ تحميل كشف الحساب...</div>:supplierLedgerId&&supplierTransactions.length===0?<div className="table-empty">لا توجد فواتير أو دفعات مسجلة لهذا المورد حتى الآن.</div>:null}</div>
+          </section> : active === 'التقارير' ? <section className="items-panel">
+            <section className="panel">
+              <div className="panel-head"><div><h2>التقارير المالية والتشغيلية</h2><p>ملخص الحركات المحفوظة في قاعدة البيانات للفترة المحددة.</p></div><span className="count-pill">{reportFrom} — {reportTo}</span></div>
+              <div className="item-form"><label>من تاريخ<input type="date" value={reportFrom} max={reportTo} onChange={e=>setReportFrom(e.target.value)}/></label><label>إلى تاريخ<input type="date" value={reportTo} min={reportFrom} onChange={e=>setReportTo(e.target.value)}/></label></div>
+              <div className="stats-grid">
+                <article className="stat-card"><span>إجمالي فواتير المبيعات</span><strong>{money(reportTotals.invoices)}</strong><small>{reportSales.length} فاتورة</small></article>
+                <article className="stat-card"><span>مبيعات الفروع المسجلة</span><strong>{money(reportTotals.branch)}</strong><small>{reportBranchSales.length} سجل — منفصلة عن الفواتير</small></article>
+                <article className="stat-card"><span>المقبوض من الفواتير</span><strong>{money(reportTotals.collected)}</strong><small>المدفوع فعلياً</small></article>
+                <article className="stat-card"><span>المتبقي على فواتير البيع</span><strong>{money(reportTotals.due)}</strong><small>ذمم غير محصلة</small></article>
+                <article className="stat-card"><span>المشتريات</span><strong>{money(reportTotals.purchases)}</strong><small>{reportPurchases.length} فاتورة شراء</small></article>
+                <article className="stat-card"><span>المصروفات</span><strong>{money(reportTotals.expenses)}</strong><small>{reportExpenses.length} حركة</small></article>
+                <article className="stat-card"><span>الإيرادات الأخرى</span><strong>{money(reportTotals.income)}</strong><small>{reportIncome.length} حركة</small></article>
+              </div>
+              <p className="notice">مهم: مبيعات الفروع والفواتير تظهر منفصلة حتى لا يتم جمعها مرتين. لم نضع رقم صافي ربح تقديرياً؛ يلزم استكمال ربط تكلفة البضاعة المباعة بالمخزون قبل اعتماد الربح.</p>
+            </section>
+            <section className="panel"><div className="panel-head"><div><h2>تفاصيل الحركات</h2><p>المشتريات والمصروفات والإيرادات ضمن الفترة.</p></div></div>
+              <div className="table-wrap"><table><thead><tr><th>النوع</th><th>البيان</th><th>التاريخ</th><th>المبلغ</th></tr></thead><tbody>
+                {reportPurchases.map(row=><tr key={'p-'+row.id}><td>مشتريات</td><td>{row.invoiceNo} — {row.supplierName||'بدون مورد'}</td><td>{new Date(row.createdAt).toLocaleDateString('en-GB')}</td><td>{money(row.total)}</td></tr>)}
+                {reportExpenses.map(row=><tr key={'e-'+row.id}><td>مصروف</td><td>{row.category} — {row.description}</td><td>{new Date(row.createdAt).toLocaleDateString('en-GB')}</td><td>{money(row.amount)}</td></tr>)}
+                {reportIncome.map(row=><tr key={'i-'+row.id}><td>إيراد آخر</td><td>{row.category} — {row.description}</td><td>{new Date(row.createdAt).toLocaleDateString('en-GB')}</td><td>{money(row.amount)}</td></tr>)}
+              </tbody></table>{reportPurchases.length+reportExpenses.length+reportIncome.length===0&&<div className="table-empty">لا توجد حركات في الفترة المحددة.</div>}</div>
+            </section>
+            <section className="panel"><div className="panel-head"><div><h2>سجل مبيعات الفروع</h2><p>ملخص منفصل عن فواتير المبيعات.</p></div></div><div className="table-wrap"><table><thead><tr><th>التاريخ</th><th>الفرع</th><th>نقداً</th><th>بطاقة</th><th>تحويل</th><th>الإجمالي</th></tr></thead><tbody>{reportBranchSales.map(row=><tr key={row.id}><td>{row.date}</td><td>{row.branch}</td><td>{money(row.cash)}</td><td>{money(row.card)}</td><td>{money(row.bank)}</td><td>{money(row.total)}</td></tr>)}</tbody></table>{reportBranchSales.length===0&&<div className="table-empty">لا توجد سجلات فروع في الفترة المحددة.</div>}</div></section>
           </section> : <section className="panel coming-panel"><div className="coming-icon"><ClipboardList size={30}/></div><h2>{active}</h2><p>تم تجهيز القسم ضمن هيكل النظام. سيتم بناء وظائفه وربطها بقاعدة البيانات في مراحل التطوير التالية.</p><span className="coming-tag">قيد التطوير</span></section>}
           <footer>© {new Date().getFullYear()} حلويات الرضوان الشامية <span>•</span> نسخة التطوير الأولية</footer>
         </div>
