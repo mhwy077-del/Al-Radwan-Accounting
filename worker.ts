@@ -1,5 +1,5 @@
 import { onRequestGet as getHealth } from './functions/api/health'
-import { onRequestGet as getProducts, onRequestPost as createProduct } from './functions/api/products'
+import { onRequestGet as getProducts, onRequestPost as createProduct, onRequestPut as updateProduct } from './functions/api/products'
 import { onRequestGet as getSales, onRequestPost as createSale } from './functions/api/sales'
 import { onRequestGet as getIncome, onRequestPost as createIncome } from './functions/api/income'
 import { onRequestGet as getExpenses, onRequestPost as createExpense } from './functions/api/expenses'
@@ -21,7 +21,7 @@ type Handler = (context: { request: Request; env: Env }) => Response | Promise<R
 
 const routes: Record<string, { GET?: Handler; POST?: Handler; PUT?: Handler }> = {
   '/api/health': { GET: getHealth as unknown as Handler },
-  '/api/products': { GET: getProducts as unknown as Handler, POST: createProduct as unknown as Handler },
+  '/api/products': { GET: getProducts as unknown as Handler, POST: createProduct as unknown as Handler, PUT: updateProduct as unknown as Handler },
   '/api/sales': { GET: getSales as unknown as Handler, POST: createSale as unknown as Handler },
   '/api/income': { GET: getIncome as unknown as Handler, POST: createIncome as unknown as Handler },
   '/api/expenses': { GET: getExpenses as unknown as Handler, POST: createExpense as unknown as Handler },
