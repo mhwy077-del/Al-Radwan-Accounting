@@ -69,3 +69,31 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ ok: false, error: 'تعذر حفظ الصنف في قاعدة البيانات' }, 500)
   }
 }
+
+
+export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
+  let body: ProductInput & { id?: unknown }
+  try { body = await request.json() as typeof body }
+  catch { return json({ ok: false, error: 'صيغة البيانات غير صحيحة' }, 400) }
+
+  const id = typeof body.id === 'string' ? body.id.trim() : ''
+  const code = typeof body.code === 'string' ? body.code.trim() : ''
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  const unit = typeof body.unit === 'string' && body.unit.trim() ? body.unit.trim() : 'كيلو'
+  const price = Number(body.price)
+  if (!id || !code || !name || !Number.isFinite(price) || price < 0 || price > 1000000) {
+    return json({ ok: false, error: 'تحقق من بيانات الصنف قبل التعديل' }, 400)
+  }
+
+  try {
+    const result = await env.DB.prepare(
+      'UPDATE products SET code = ?, name = ?, unit = ?, sale_price_fils = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND is_active = 1'
+    ).bind(code, name, unit, Math.round(price * 1000), id).run()
+    if (!Number(result.meta?.changes || 0)) return json({ ok: false, error: 'الصنف غير موجود أو غير فعال' }, 404)
+    return json({ ok: true, product: { id, code, name, unit, price } })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    if (message.includes('UNIQUE')) return json({ ok: false, error: 'كود الصنف مستخدم لصنف آخر' }, 409)
+    return json({ ok: false, error: 'تعذر تعديل الصنف في قاعدة البيانات' }, 500)
+  }
+}
