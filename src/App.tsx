@@ -586,7 +586,7 @@ function App() {
     const printable = source.cloneNode(true) as HTMLElement
     printable.querySelectorAll('form,button,input,select,.quick-actions,.mobile-scrim').forEach(element => element.remove())
     const title = document.createElement('h1')
-    title.textContent = 'حلويات الرضوان الشامية'
+    title.textContent = businessSettings.storeName
     title.className = 'print-brand'
     const subtitle = document.createElement('p')
     subtitle.textContent = 'تقرير: ' + active + ' — تاريخ الطباعة: ' + new Date().toLocaleString('ar-JO', { timeZone: 'Asia/Amman' })
